@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\FollowUpController;
 use App\Http\Controllers\Api\V1\InterventionStaffController;
 use App\Http\Controllers\Api\V1\LossReasonController;
 use App\Http\Controllers\Api\V1\MessageTemplateAuditController;
+use App\Http\Controllers\Api\V1\NewsPostController;
 use App\Http\Controllers\Api\V1\PackController;
 use App\Http\Controllers\Api\V1\PortalRequestStaffController;
 use App\Http\Controllers\Api\V1\ProductController;
@@ -139,6 +140,15 @@ Route::prefix('v1')
         Route::post('product-releases/{release}/installer', [ProductReleaseController::class, 'uploadInstaller'])->name('product-releases.installer.store');
         Route::delete('product-releases/{release}/installer', [ProductReleaseController::class, 'removeInstaller'])->name('product-releases.installer.destroy');
         Route::get('product-releases/{release}/download', [ProductReleaseController::class, 'download'])->name('product-releases.download');
+
+        // Website news / announcements (published to the public website through /api/public/v1/news)
+        Route::get('news', [NewsPostController::class, 'index'])->name('news.index');
+        Route::post('news', [NewsPostController::class, 'store'])->name('news.store');
+        Route::get('news/{newsPost}', [NewsPostController::class, 'show'])->name('news.show');
+        Route::match(['put', 'patch'], 'news/{newsPost}', [NewsPostController::class, 'update'])->name('news.update');
+        Route::delete('news/{newsPost}', [NewsPostController::class, 'destroy'])->name('news.destroy');
+        Route::post('news/{newsPost}/image', [NewsPostController::class, 'uploadImage'])->name('news.image.store');
+        Route::delete('news/{newsPost}/image', [NewsPostController::class, 'removeImage'])->name('news.image.destroy');
 
         // Billing (cash only): maintenance status, pending renewals, invoices and scanned receipts
         Route::prefix('billing')->name('billing.')->group(function () {

@@ -7,6 +7,7 @@ releases yet, so entries are grouped by date from the Git history.
 ## [Unreleased]
 
 ### Added
+- Website news / announcements: `news_posts` table, staff API (`/api/v1/news`, image upload) and public read-only API (`/api/public/v1/news`, pinned first, scheduled posts hidden until their date).
 - Project documentation: README rewrite, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`, this changelog.
 - GitHub Actions workflow running the test suite and Pint; issue and pull request templates.
 - Missing upload variables (`CRM_UPLOAD_DISK`, `CRM_*_MAX_KB`) in `.env.example`.

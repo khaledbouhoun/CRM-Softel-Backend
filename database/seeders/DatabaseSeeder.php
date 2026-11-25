@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
         // (`php artisan db:seed --force` is part of the production install steps).
         if (! app()->runningUnitTests() && ! app()->isProduction()) {
             $this->call(CrmDemoDataSeeder::class);
+            $this->call(NewsPostSeeder::class);
         }
     }
 }

@@ -44,6 +44,11 @@ class InterventionStaffController extends Controller
             ->when($v['source'] ?? null, fn ($q, $s) => $q->where('source', $s))
             ->when($v['assigned_employee'] ?? null, fn ($q, $e) => $q->where('assigned_employee', $e))
             ->when($v['prospect_id'] ?? null, fn ($q, $id) => $q->where('prospect_id', $id))
+            ->when(trim((string) ($v['search'] ?? '')), function ($q, $term) {
+                $like = '%'.addcslashes($term, '%_\\').'%';
+                $q->where(fn ($w) => $w->whereHas('prospect', fn ($p) => $p->where('name', 'like', $like))
+                    ->orWhereHas('customers', fn ($c) => $c->where('name', 'like', $like)));
+            })
             ->when(array_key_exists('open', $v), fn ($q) => $q->whereHas('status', fn ($s) => $s->where('is_closed', ! $v['open'])))
             ->orderByRaw('intervention_priority_id is null')
             ->orderBy('intervention_priority_id')->orderByDesc('id')
