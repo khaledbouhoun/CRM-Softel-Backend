@@ -41,7 +41,6 @@ class ProspectService
             $prospect->products()->sync($productIds);
             $configurator = app(ProductConfigurationService::class);
             $configurator->applyTo($prospect, $data['product_configurations'] ?? []);
-            $configurator->validateBundle($prospect);
             $this->transitions->recordHistory($prospect, null, $stage, $reason, $note);
 
             return $prospect->load(Prospect::defaultRelations());
@@ -66,15 +65,17 @@ class ProspectService
                 if (array_filter($changes)) {
                     $prospect->touch();
                 }
+
+                // A confirmed customer can be re-configured at any time: products added afterwards are owned too.
+                if ($prospect->isCustomer() && ! empty($changes['attached'])) {
+                    $prospect->products()->newPivotStatement()->where('prospect_id', $prospect->id)
+                        ->whereIn('product_id', $changes['attached'])->update(['purchased_at' => now()]);
+                }
             }
 
             if (! empty($data['product_configurations'])) {
                 app(ProductConfigurationService::class)->applyTo($prospect, $data['product_configurations']);
                 $prospect->touch();
-            }
-
-            if (array_key_exists('product_ids', $data) || ! empty($data['product_configurations'])) {
-                app(ProductConfigurationService::class)->validateBundle($prospect);
             }
 
             $prospect->save();

@@ -278,6 +278,48 @@ class ProductConfiguratorTest extends TestCase
             ->assertJsonPath('data.products.0.configuration.modules.2.code', 'tresorerie');
     }
 
+    public function test_staff_can_reconfigure_a_converted_customer_at_any_time(): void
+    {
+        $prospect = Prospect::factory()->inStage($this->demoStage)->create();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", [
+            'product_ids' => [$this->gestcom->id],
+            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'basic']]],
+        ])->assertOk();
+
+        // The customer upgrades to Full with extensions: same endpoint, no conversion guard.
+        $this->putJson(self::API."/prospects/{$prospect->id}", [
+            'product_ids' => [$this->gestcom->id],
+            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'full', 'addons' => [['code' => 'paye'], ['code' => 'importation']]]]],
+        ])->assertOk();
+
+        $this->getJson(self::API."/customers/{$prospect->id}")->assertOk()
+            ->assertJsonPath('data.products.0.configuration.plan', 'full')
+            ->assertJsonPath('data.products.0.configuration.addons.0.code', 'paye')
+            ->assertJsonPath('data.products.0.configuration.addons.1.variants.1', 'B');
+        $this->assertNotNull($prospect->fresh()->converted_at);
+    }
+
+    public function test_product_added_to_a_customer_after_conversion_counts_as_purchased(): void
+    {
+        $plain = Product::factory()->create();
+        $prospect = Prospect::factory()->inStage($this->demoStage)->create();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => [$plain->id]])->assertOk();
+
+        $this->putJson(self::API."/prospects/{$prospect->id}", ['product_ids' => [$plain->id, $this->gestcom->id]])->assertOk();
+
+        $this->assertNotNull($prospect->products()->where('products.id', $this->gestcom->id)->first()->pivot->purchased_at);
+    }
+
+    public function test_gestcom_has_an_internal_name_and_a_different_public_title(): void
+    {
+        $this->assertSame('GestCom', $this->gestcom->name);
+        $this->assertSame('Commercial Solutions', $this->gestcom->title_i18n['en']);
+        $this->assertSame('Solutions Commerciales', $this->gestcom->title_i18n['fr']);
+        $this->assertSame(0, Product::query()->whereIn('slug', ['gestcom-stock-high', 'gestcom-tresorerie-high', 'gestcom-production-kit', 'gestcom-production-en', 'paye'])->count());
+
+        $this->getJson('/api/public/v1/products/gestcom')->assertOk()->assertJsonPath('data.title.en', 'Commercial Solutions');
+    }
+
     public function test_products_without_plans_are_unaffected(): void
     {
         $plain = Product::factory()->create();
@@ -314,51 +356,4 @@ class ProductConfiguratorTest extends TestCase
             ->assertJsonPath('data.0.configuration.addons.1.variants.0', 'A');
     }
 
-    // ---- Real add-on products (Stock High, Trésorerie High, Importation, Production KIT/EN, Paye)
-
-    public function test_stock_high_and_tresorerie_high_require_non_basic_plan(): void
-    {
-        $stockHigh = Product::where('slug', 'gestcom-stock-high')->firstOrFail();
-        $importation = Product::where('slug', 'gestcom-importation')->firstOrFail();
-        $paye = Product::where('slug', 'paye')->firstOrFail();
-
-        // Standalone Paye is allowed; standalone Stock High is rejected.
-        $this->postJson(self::API.'/prospects', ['name' => 'Paye Only', 'product_ids' => [$paye->id]])->assertCreated();
-        $this->postJson(self::API.'/prospects', ['name' => 'Stock Only', 'product_ids' => [$stockHigh->id]])->assertStatus(422);
-
-        // Basic plan rejects Stock High and Importation.
-        $this->postJson(self::API.'/prospects', [
-            'name' => 'Basic Plus Stock',
-            'product_ids' => [$this->gestcom->id, $stockHigh->id],
-            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'basic']]],
-        ])->assertStatus(422);
-
-        // Standard B allows Stock High and Importation (inheriting variant B).
-        $res = $this->postJson(self::API.'/prospects', [
-            'name' => 'Std B',
-            'product_ids' => [$this->gestcom->id, $stockHigh->id, $importation->id],
-            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'standard', 'variants' => ['B']]]],
-        ])->assertCreated();
-
-        $imp = collect($res->json('data.products'))->firstWhere('slug', 'gestcom-importation');
-        $this->assertSame(['B'], $imp['configuration']['variants'] ?? null);
-    }
-
-    public function test_addon_products_enforce_exclusive_group_in_standard_and_allow_both_in_full(): void
-    {
-        $kit = Product::where('slug', 'gestcom-production-kit')->firstOrFail();
-        $en = Product::where('slug', 'gestcom-production-en')->firstOrFail();
-
-        $this->postJson(self::API.'/prospects', [
-            'name' => 'Std Both Prod',
-            'product_ids' => [$this->gestcom->id, $kit->id, $en->id],
-            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'standard', 'variants' => ['A']]]],
-        ])->assertStatus(422);
-
-        $this->postJson(self::API.'/prospects', [
-            'name' => 'Full Both Prod',
-            'product_ids' => [$this->gestcom->id, $kit->id, $en->id],
-            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'full']]],
-        ])->assertCreated();
-    }
 }

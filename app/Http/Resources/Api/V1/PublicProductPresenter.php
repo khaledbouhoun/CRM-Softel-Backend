@@ -17,6 +17,7 @@ final class PublicProductPresenter
     /** @return array<string, mixed> */
     public static function item(Product $p, ?string $locale = null): array
     {
+        // Website display title shown to clients; the internal CRM name is only a fallback when no web title is set.
         $title = self::texts($p->title_i18n, (string) $p->name);
         $summary = self::texts($p->summary_i18n, (string) ($p->description ?? ''));
         $description = self::texts($p->description_i18n, (string) ($p->full_description ?: $p->description ?: ''));
@@ -34,10 +35,6 @@ final class PublicProductPresenter
             'description' => $description,
             'tech_stack' => $tech,
             'has_demo' => filled($p->demo_url),
-            'parent_product_id' => $p->parent_product_id,
-            'required_parent_plans' => $p->required_parent_plans,
-            'exclusive_group' => $p->exclusive_group,
-            'inherit_parent_variant' => (bool) $p->inherit_parent_variant,
         ];
 
         $schema = ProductConfiguratorPresenter::schema($p, activeOnly: true);

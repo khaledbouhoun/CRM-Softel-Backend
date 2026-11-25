@@ -30,10 +30,6 @@ class ProductResource extends ApiResource
             'description_i18n' => $this->description_i18n,
             'tech_stack_i18n' => $this->tech_stack_i18n,
             'sort_order' => $this->sort_order,
-            'parent_product_id' => $this->parent_product_id,
-            'required_parent_plans' => $this->required_parent_plans,
-            'exclusive_group' => $this->exclusive_group,
-            'inherit_parent_variant' => (bool) $this->inherit_parent_variant,
             'prospects_count' => $this->whenCounted('prospects'),
             'configurator' => $this->when($this->relationLoaded('plans'), fn () => ProductConfiguratorPresenter::schema($this->resource)),
             // Present when the product is read through a prospect: the customer's saved plan/variants/modules/add-ons.

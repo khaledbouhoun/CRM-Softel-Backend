@@ -14,26 +14,29 @@ class GestComConfiguratorSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->removeLegacyAddonProducts();
+
         $product = Product::query()->firstOrCreate(
-            ['name' => 'GestCom'],
+            ['name' => 'GestCom'], // internal (staff) name
             ['slug' => 'gestcom', 'description' => 'Commerce management software (purchases, sales, treasury, stock).', 'is_active' => true],
         );
 
-        app(ProductConfiguratorSchemaService::class)->sync($product, self::schema());
-
-        // Real add-on / extension products linked to GestCom (can also be shown independently in the catalog).
-        $addons = [
-            ['name' => 'GestCom — Stock High', 'slug' => 'gestcom-stock-high', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => null, 'inherit_parent_variant' => false],
-            ['name' => 'GestCom — Trésorerie High', 'slug' => 'gestcom-tresorerie-high', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => null, 'inherit_parent_variant' => false],
-            ['name' => 'GestCom — Importation', 'slug' => 'gestcom-importation', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => null, 'inherit_parent_variant' => true],
-            ['name' => 'GestCom — Production KIT', 'slug' => 'gestcom-production-kit', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => 'production', 'inherit_parent_variant' => false],
-            ['name' => 'GestCom — Production EN', 'slug' => 'gestcom-production-en', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => 'production', 'inherit_parent_variant' => false],
-            ['name' => 'Paye', 'slug' => 'paye', 'parent_product_id' => null, 'required_parent_plans' => null, 'exclusive_group' => null, 'inherit_parent_variant' => false],
-        ];
-
-        foreach ($addons as $data) {
-            Product::query()->updateOrCreate(['slug' => $data['slug']], $data + ['is_active' => true]);
+        // Public (website) name is separate from the internal name: "GestCom" for staff, "Commercial Solutions" for clients.
+        if (blank($product->title_i18n)) {
+            $product->update(['title_i18n' => ['en' => 'Commercial Solutions', 'fr' => 'Solutions Commerciales', 'ar' => 'الحلول التجارية']]);
         }
+
+        app(ProductConfiguratorSchemaService::class)->sync($product, self::schema());
+    }
+
+    /** Standalone add-on rows from earlier iterations; GestCom's modules/extensions replace them. */
+    private function removeLegacyAddonProducts(): void
+    {
+        $legacy = ['gestcom-stock-high', 'gestcom-tresorerie-high', 'gestcom-production-kit', 'gestcom-production-en', 'paye'];
+
+        Product::query()->whereIn('slug', $legacy)->get()
+            ->reject(fn (Product $p) => $p->isInUse()) // never delete a product linked to a prospect
+            ->each(fn (Product $p) => $p->delete());
     }
 
     /** @return array{modules: list<array<string, mixed>>, plans: list<array<string, mixed>>} */

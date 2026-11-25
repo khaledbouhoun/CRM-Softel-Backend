@@ -42,7 +42,6 @@ class ProspectConversionService
             $configurator = app(ProductConfigurationService::class);
             $configurator->applyTo($locked, $configurations);
             $configurator->assertPurchasedAreConfigured($locked, $purchasedProductIds);
-            $configurator->validateBundle($locked);
 
             if ($purchasedProductIds !== []) {
                 $locked->products()->newPivotStatement()->where('prospect_id', $locked->id)
