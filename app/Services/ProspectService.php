@@ -39,6 +39,7 @@ class ProspectService
             $prospect->save();
 
             $prospect->products()->sync($productIds);
+            app(ProductConfigurationService::class)->applyTo($prospect, $data['product_configurations'] ?? []);
             $this->transitions->recordHistory($prospect, null, $stage, $reason, $note);
 
             return $prospect->load(Prospect::defaultRelations());
@@ -63,6 +64,11 @@ class ProspectService
                 if (array_filter($changes)) {
                     $prospect->touch();
                 }
+            }
+
+            if (! empty($data['product_configurations'])) {
+                app(ProductConfigurationService::class)->applyTo($prospect, $data['product_configurations']);
+                $prospect->touch();
             }
 
             $prospect->save();

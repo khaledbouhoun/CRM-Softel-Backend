@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\MessageTemplateAuditController;
 use App\Http\Controllers\Api\V1\NewsPostController;
 use App\Http\Controllers\Api\V1\PackController;
 use App\Http\Controllers\Api\V1\PortalRequestStaffController;
+use App\Http\Controllers\Api\V1\ProductConfiguratorController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductReleaseController;
 use App\Http\Controllers\Api\V1\ProspectActivityController;
@@ -78,6 +79,9 @@ Route::prefix('v1')
         // Configuration
         Route::post('products/upload-demo', [ProductController::class, 'uploadDemo'])->name('products.upload-demo');
         Route::post('products/upload-image', [ProductController::class, 'uploadImage'])->name('products.upload-image');
+        Route::get('products/{product}/configurator', [ProductConfiguratorController::class, 'show'])->name('products.configurator.show');
+        Route::put('products/{product}/configurator', [ProductConfiguratorController::class, 'update'])->name('products.configurator.update');
+        Route::post('products/{product}/configurator/validate', [ProductConfiguratorController::class, 'validateConfiguration'])->name('products.configurator.validate');
         Route::apiResource('products', ProductController::class);
         Route::apiResource('packs', PackController::class);
 

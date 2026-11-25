@@ -82,12 +82,12 @@ class CustomerController extends Controller
     public function show(Prospect $prospect): JsonResponse
     {
         $prospect->load([...Prospect::defaultRelations(), 'stageHistories.fromStage', 'stageHistories.toStage', 'stageHistories.lossReason']);
-        $products = $prospect->products()->withPivot('purchased_at')->get();
+        $products = $prospect->products()->with(['plans.rules.module', 'modules'])->get();
         $accounts = $prospect->portalAccounts()->get(['id', 'name', 'email', 'phone', 'is_active', 'last_login_at']);
 
         return ApiResponse::success([
             'prospect' => (new ProspectResource($prospect))->resolve(),
-            'products' => $products->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'purchased_at' => $p->pivot->purchased_at])->all(),
+            'products' => $products->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'purchased_at' => $p->pivot->purchased_at, 'plan_id' => $p->pivot->plan_id, 'configuration' => $p->pivot->configuration])->all(),
             'portal_accounts' => $accounts->map(fn ($a) => [
                 'id' => $a->id, 'name' => $a->name, 'email' => $a->email, 'phone' => $a->phone,
                 'is_active' => $a->is_active, 'last_login_at' => $a->last_login_at?->toIso8601String(),
@@ -117,7 +117,7 @@ class CustomerController extends Controller
     {
         $converted = $this->conversion->convert(
             $prospect, $request->validated('product_ids', []), $request->validated('note'),
-            $this->actor($request), $request->validated('won_stage_id'),
+            $this->actor($request), $request->validated('won_stage_id'), $request->validated('product_configurations', []),
         );
 
         return ApiResponse::success(new ProspectResource($converted), 'Prospect converted to customer.');

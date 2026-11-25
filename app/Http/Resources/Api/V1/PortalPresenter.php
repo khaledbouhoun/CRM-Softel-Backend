@@ -43,9 +43,10 @@ final class PortalPresenter
     }
 
     /** @return array<string, mixed> */
-    public static function product(Product $p): array
+    public static function product(Product $p, ?array $configuration = null): array
     {
         $p->loadMissing('pack');
+        $schema = ProductConfiguratorPresenter::schema($p, activeOnly: true);
 
         return [
             'id' => $p->id, 'name' => $p->name, 'slug' => $p->slug, 'description' => $p->description,
@@ -54,6 +55,10 @@ final class PortalPresenter
             'features' => $p->features ?? [], 'specifications' => $p->specifications ?? [],
             'pack' => $p->pack_id ? ['id' => $p->pack_id, 'code' => $p->pack?->code, 'name' => $p->pack?->name] : null,
             'has_demo' => filled($p->demo_url),
+            'plans' => $schema['has_plans'] ? $schema['plans'] : [],
+            'modules' => $schema['has_plans'] ? $schema['modules'] : [],
+            // The customer's exact licence (owned products only): plan, variants, modules and add-ons.
+            'configuration' => ProductConfiguratorPresenter::configuration($p, $configuration),
         ];
     }
 

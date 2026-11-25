@@ -114,6 +114,7 @@ class Prospect extends Model
     {
         return $this->belongsToMany(Product::class, 'prospect_products')
             ->using(ProspectProduct::class)
+            ->withPivot(['purchased_at', 'plan_id', 'configuration'])
             ->withTimestamps();
     }
 

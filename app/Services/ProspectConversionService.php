@@ -22,9 +22,9 @@ class ProspectConversionService
     /**
      * @param  list<int>  $purchasedProductIds  products bought (must be linked or active)
      */
-    public function convert(Prospect $prospect, array $purchasedProductIds, ?string $note, ?string $by, ?int $wonStageId = null): Prospect
+    public function convert(Prospect $prospect, array $purchasedProductIds, ?string $note, ?string $by, ?int $wonStageId = null, array $configurations = []): Prospect
     {
-        return DB::transaction(function () use ($prospect, $purchasedProductIds, $note, $by, $wonStageId) {
+        return DB::transaction(function () use ($prospect, $purchasedProductIds, $note, $by, $wonStageId, $configurations) {
             $locked = Prospect::query()->lockForUpdate()->findOrFail($prospect->id);
 
             if ($locked->converted_at !== null) {
@@ -39,6 +39,10 @@ class ProspectConversionService
                     $locked->products()->attach($id);
                 }
             }
+            $configurator = app(ProductConfigurationService::class);
+            $configurator->applyTo($locked, $configurations);
+            $configurator->assertPurchasedAreConfigured($locked, $purchasedProductIds);
+
             if ($purchasedProductIds !== []) {
                 $locked->products()->newPivotStatement()->where('prospect_id', $locked->id)
                     ->whereIn('product_id', $purchasedProductIds)->update(['purchased_at' => now()]);

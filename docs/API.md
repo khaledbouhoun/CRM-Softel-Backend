@@ -178,6 +178,8 @@ Fields marked *(list/detail)* are present only where noted.
 
 ### 3.3 Product
 
+> Products sold through plans (GestCom Basic/Standard/Full...) also carry a `configurator` block; see [PRODUCT_CONFIGURATOR.md](PRODUCT_CONFIGURATOR.md).
+
 ```json
 {
   "id": 3,

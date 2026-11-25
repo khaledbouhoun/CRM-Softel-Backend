@@ -36,6 +36,13 @@ final class PublicProductPresenter
             'has_demo' => filled($p->demo_url),
         ];
 
+        $schema = ProductConfiguratorPresenter::schema($p, activeOnly: true);
+        if ($schema['has_plans']) {
+            // Plans and modules for the public catalogue (no internal ids).
+            $item['plans'] = array_map(fn (array $plan) => collect($plan)->except(['id'])->put('rules', array_map(fn ($r) => collect($r)->except(['module_id'])->all(), $plan['rules']))->all(), $schema['plans']);
+            $item['modules'] = array_map(fn (array $m) => collect($m)->except(['id'])->all(), $schema['modules']);
+        }
+
         if ($locale !== null && in_array($locale, self::LOCALES, true)) {
             $item['localized'] = [
                 'locale' => $locale,

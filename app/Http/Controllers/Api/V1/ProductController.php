@@ -20,7 +20,7 @@ class ProductController extends Controller
     /** Full list ordered by name. Filters: is_active, search, pack_id, has_demo, prospect_id (+ relation: linked|interested|owned). */
     public function index(ConfigListRequest $request): JsonResponse
     {
-        $query = Product::query()->withCount('prospects')->with('pack')->orderBy('name')->orderBy('id');
+        $query = Product::query()->withCount('prospects')->with(['pack', 'plans.rules.module', 'modules'])->orderBy('name')->orderBy('id');
 
         if ($request->has('is_active')) {
             $query->where('is_active', $request->boolean('is_active'));
@@ -48,7 +48,7 @@ class ProductController extends Controller
     public function show(Product $product): JsonResponse
     {
         return ApiResponse::success(
-            new ProductResource($product->loadCount('prospects')->load('pack')),
+            new ProductResource($product->loadCount('prospects')->load(['pack', 'plans.rules.module', 'modules'])),
             'Product retrieved successfully.',
         );
     }
@@ -56,7 +56,7 @@ class ProductController extends Controller
     public function store(ProductRequest $request): JsonResponse
     {
         return ApiResponse::created(
-            new ProductResource($this->products->create($request->validated())->loadCount('prospects')->load('pack')),
+            new ProductResource($this->products->create($request->validated())->loadCount('prospects')->load(['pack', 'plans.rules.module', 'modules'])),
             'Product created successfully.',
         );
     }
@@ -64,7 +64,7 @@ class ProductController extends Controller
     public function update(ProductRequest $request, Product $product): JsonResponse
     {
         return ApiResponse::success(
-            new ProductResource($this->products->update($product, $request->validated())->loadCount('prospects')->load('pack')),
+            new ProductResource($this->products->update($product, $request->validated())->loadCount('prospects')->load(['pack', 'plans.rules.module', 'modules'])),
             'Product updated successfully.',
         );
     }

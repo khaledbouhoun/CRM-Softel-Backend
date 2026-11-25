@@ -53,7 +53,7 @@ class PortalController extends Controller
 
     public function products(): JsonResponse
     {
-        $items = Product::query()->onWeb()->with('pack')->orderBy('name')->get()->map(fn ($p) => PortalPresenter::product($p))->all();
+        $items = Product::query()->onWeb()->with(['pack', 'plans.rules.module', 'modules'])->orderBy('name')->get()->map(fn ($p) => PortalPresenter::product($p))->all();
 
         return ApiResponse::success($items, 'Products retrieved successfully.', 200, ['total' => count($items)]);
     }
@@ -117,7 +117,7 @@ class PortalController extends Controller
      */
     public function checklist(): JsonResponse
     {
-        $products = Product::query()->onWeb()->with('pack')->orderBy('name')->get();
+        $products = Product::query()->onWeb()->with(['pack', 'plans.rules.module', 'modules'])->orderBy('name')->get();
         $groups = [];
 
         foreach ($products->whereNotNull('pack_id')->groupBy('pack_id') as $packId => $members) {
@@ -306,10 +306,13 @@ class PortalController extends Controller
 
     public function ownedProducts(Request $request): JsonResponse
     {
-        $ids = $this->ownedProductIds($this->account($request));
-        $items = Product::query()->with('pack')->whereIn('id', $ids)->orderBy('name')->get();
+        $account = $this->account($request);
+        $items = $account->prospect_id
+            ? Prospect::query()->findOrFail($account->prospect_id)->products()
+                ->with(['pack', 'plans.rules.module', 'modules'])->whereNotNull('prospect_products.purchased_at')->orderBy('name')->get()
+            : collect();
 
-        return ApiResponse::success($items->map(fn ($p) => PortalPresenter::product($p))->all(), 'Products retrieved successfully.', 200, ['total' => $items->count()]);
+        return ApiResponse::success($items->map(fn ($p) => PortalPresenter::product($p, $p->pivot->configuration))->all(), 'Products retrieved successfully.', 200, ['total' => $items->count()]);
     }
 
     public function resources(Request $request): JsonResponse
