@@ -32,6 +32,10 @@ class Product extends Model
         'description_i18n',
         'tech_stack_i18n',
         'sort_order',
+        'parent_product_id',
+        'required_parent_plans',
+        'exclusive_group',
+        'inherit_parent_variant',
     ];
 
     protected function casts(): array
@@ -47,6 +51,8 @@ class Product extends Model
             'description_i18n' => 'array',
             'tech_stack_i18n' => 'array',
             'sort_order' => 'integer',
+            'required_parent_plans' => 'array',
+            'inherit_parent_variant' => 'boolean',
         ];
     }
 
@@ -76,6 +82,16 @@ class Product extends Model
     public function pack(): BelongsTo
     {
         return $this->belongsTo(Pack::class);
+    }
+
+    public function parentProduct(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_product_id');
+    }
+
+    public function addonProducts(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_product_id')->orderBy('sort_order')->orderBy('id');
     }
 
     public function scopeActive(Builder $query): Builder

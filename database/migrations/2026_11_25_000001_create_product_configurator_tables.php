@@ -68,10 +68,22 @@ return new class extends Migration
             $table->foreignId('plan_id')->nullable()->constrained('product_plans')->nullOnDelete();
             $table->json('configuration')->nullable();
         });
+
+        Schema::table('products', function (Blueprint $table) {
+            $table->foreignId('parent_product_id')->nullable()->after('pack_id')->constrained('products')->nullOnDelete();
+            $table->json('required_parent_plans')->nullable()->after('parent_product_id');
+            $table->string('exclusive_group', 50)->nullable()->after('required_parent_plans');
+            $table->boolean('inherit_parent_variant')->default(false)->after('exclusive_group');
+        });
     }
 
     public function down(): void
     {
+        Schema::table('products', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('parent_product_id');
+            $table->dropColumn(['required_parent_plans', 'exclusive_group', 'inherit_parent_variant']);
+        });
+
         Schema::table('prospect_products', function (Blueprint $table) {
             $table->dropConstrainedForeignId('plan_id');
             $table->dropColumn('configuration');

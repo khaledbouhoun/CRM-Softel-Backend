@@ -14,6 +14,7 @@ class ProductService
         'name', 'description', 'is_active', 'pack_id', 'slug', 'image_path', 'gallery',
         'full_description', 'features', 'specifications', 'is_active_on_web', 'demo_url',
         'title_i18n', 'summary_i18n', 'description_i18n', 'tech_stack_i18n', 'sort_order',
+        'parent_product_id', 'required_parent_plans', 'exclusive_group', 'inherit_parent_variant',
     ];
 
     public function create(array $data): Product

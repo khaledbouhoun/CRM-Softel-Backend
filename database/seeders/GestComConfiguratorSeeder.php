@@ -20,6 +20,20 @@ class GestComConfiguratorSeeder extends Seeder
         );
 
         app(ProductConfiguratorSchemaService::class)->sync($product, self::schema());
+
+        // Real add-on / extension products linked to GestCom (can also be shown independently in the catalog).
+        $addons = [
+            ['name' => 'GestCom — Stock High', 'slug' => 'gestcom-stock-high', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => null, 'inherit_parent_variant' => false],
+            ['name' => 'GestCom — Trésorerie High', 'slug' => 'gestcom-tresorerie-high', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => null, 'inherit_parent_variant' => false],
+            ['name' => 'GestCom — Importation', 'slug' => 'gestcom-importation', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => null, 'inherit_parent_variant' => true],
+            ['name' => 'GestCom — Production KIT', 'slug' => 'gestcom-production-kit', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => 'production', 'inherit_parent_variant' => false],
+            ['name' => 'GestCom — Production EN', 'slug' => 'gestcom-production-en', 'parent_product_id' => $product->id, 'required_parent_plans' => ['standard', 'full'], 'exclusive_group' => 'production', 'inherit_parent_variant' => false],
+            ['name' => 'Paye', 'slug' => 'paye', 'parent_product_id' => null, 'required_parent_plans' => null, 'exclusive_group' => null, 'inherit_parent_variant' => false],
+        ];
+
+        foreach ($addons as $data) {
+            Product::query()->updateOrCreate(['slug' => $data['slug']], $data + ['is_active' => true]);
+        }
     }
 
     /** @return array{modules: list<array<string, mixed>>, plans: list<array<string, mixed>>} */

@@ -34,6 +34,10 @@ final class PublicProductPresenter
             'description' => $description,
             'tech_stack' => $tech,
             'has_demo' => filled($p->demo_url),
+            'parent_product_id' => $p->parent_product_id,
+            'required_parent_plans' => $p->required_parent_plans,
+            'exclusive_group' => $p->exclusive_group,
+            'inherit_parent_variant' => (bool) $p->inherit_parent_variant,
         ];
 
         $schema = ProductConfiguratorPresenter::schema($p, activeOnly: true);

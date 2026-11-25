@@ -184,6 +184,75 @@ class ProductConfigurationService
     }
 
     /**
+     * Enforces cross-product bundle rules (parent plan requirement, exclusive groups, and variant inheritance)
+     * across all products currently linked to $prospect.
+     */
+    public function validateBundle(Prospect $prospect): void
+    {
+        $products = $prospect->products()->with('parentProduct')->get()->keyBy('id');
+        $errors = [];
+
+        foreach ($products as $product) {
+            if ($product->parent_product_id === null) {
+                continue;
+            }
+
+            $parent = $products->get($product->parent_product_id);
+            $requiredPlans = array_values(array_filter((array) ($product->required_parent_plans ?? []), 'is_string'));
+
+            if (! $parent) {
+                if ($requiredPlans !== [] || $product->inherit_parent_variant) {
+                    $parentName = $product->parentProduct?->name ?? '#'.$product->parent_product_id;
+                    $errors['product_ids'][] = "\"{$product->name}\" requires \"{$parentName}\" to be selected.";
+                }
+
+                continue;
+            }
+
+            $parentConfig = (array) ($parent->pivot->configuration ?? []);
+            $parentPlan = $parentConfig['plan'] ?? null;
+
+            if ($requiredPlans !== [] && ($parentPlan === null || ! in_array($parentPlan, $requiredPlans, true))) {
+                $errors['product_ids'][] = "\"{$product->name}\" requires \"{$parent->name}\" with plan: ".implode(' or ', $requiredPlans).'.';
+            }
+
+            if ($product->inherit_parent_variant) {
+                $variants = array_values((array) ($parentConfig['variants'] ?? []));
+                $existing = (array) ($product->pivot->configuration ?? []);
+                $prospect->products()->updateExistingPivot($product->id, [
+                    'configuration' => array_merge($existing, ['variants' => $variants]),
+                ]);
+            }
+        }
+
+        $groups = [];
+        foreach ($products as $product) {
+            if ($product->exclusive_group !== null && $product->exclusive_group !== '') {
+                $groups[($product->parent_product_id ?? 0).':'.$product->exclusive_group][] = $product;
+            }
+        }
+
+        foreach ($groups as $key => $members) {
+            if (count($members) <= 1) {
+                continue;
+            }
+            $parentId = $members[0]->parent_product_id;
+            $parent = $parentId ? $products->get($parentId) : null;
+            $plan = ($parent && $parent->pivot->plan_id) ? ProductPlan::query()->find($parent->pivot->plan_id) : null;
+
+            if ($plan === null || $plan->enforce_exclusive_groups) {
+                $group = $members[0]->exclusive_group;
+                $names = implode(', ', array_map(fn (Product $p) => $p->name, $members));
+                $errors['product_ids'][] = "Only one of {$names} can be selected (group \"{$group}\").";
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
      * A purchased product sold through plans must carry a configuration.
      *
      * @param  list<int>  $productIds

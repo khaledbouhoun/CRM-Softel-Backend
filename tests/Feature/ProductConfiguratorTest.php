@@ -313,4 +313,52 @@ class ProductConfiguratorTest extends TestCase
             ->assertJsonPath('data.0.configuration.addons.0.code', 'paye')
             ->assertJsonPath('data.0.configuration.addons.1.variants.0', 'A');
     }
+
+    // ---- Real add-on products (Stock High, Trésorerie High, Importation, Production KIT/EN, Paye)
+
+    public function test_stock_high_and_tresorerie_high_require_non_basic_plan(): void
+    {
+        $stockHigh = Product::where('slug', 'gestcom-stock-high')->firstOrFail();
+        $importation = Product::where('slug', 'gestcom-importation')->firstOrFail();
+        $paye = Product::where('slug', 'paye')->firstOrFail();
+
+        // Standalone Paye is allowed; standalone Stock High is rejected.
+        $this->postJson(self::API.'/prospects', ['name' => 'Paye Only', 'product_ids' => [$paye->id]])->assertCreated();
+        $this->postJson(self::API.'/prospects', ['name' => 'Stock Only', 'product_ids' => [$stockHigh->id]])->assertStatus(422);
+
+        // Basic plan rejects Stock High and Importation.
+        $this->postJson(self::API.'/prospects', [
+            'name' => 'Basic Plus Stock',
+            'product_ids' => [$this->gestcom->id, $stockHigh->id],
+            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'basic']]],
+        ])->assertStatus(422);
+
+        // Standard B allows Stock High and Importation (inheriting variant B).
+        $res = $this->postJson(self::API.'/prospects', [
+            'name' => 'Std B',
+            'product_ids' => [$this->gestcom->id, $stockHigh->id, $importation->id],
+            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'standard', 'variants' => ['B']]]],
+        ])->assertCreated();
+
+        $imp = collect($res->json('data.products'))->firstWhere('slug', 'gestcom-importation');
+        $this->assertSame(['B'], $imp['configuration']['variants'] ?? null);
+    }
+
+    public function test_addon_products_enforce_exclusive_group_in_standard_and_allow_both_in_full(): void
+    {
+        $kit = Product::where('slug', 'gestcom-production-kit')->firstOrFail();
+        $en = Product::where('slug', 'gestcom-production-en')->firstOrFail();
+
+        $this->postJson(self::API.'/prospects', [
+            'name' => 'Std Both Prod',
+            'product_ids' => [$this->gestcom->id, $kit->id, $en->id],
+            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'standard', 'variants' => ['A']]]],
+        ])->assertStatus(422);
+
+        $this->postJson(self::API.'/prospects', [
+            'name' => 'Full Both Prod',
+            'product_ids' => [$this->gestcom->id, $kit->id, $en->id],
+            'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'full']]],
+        ])->assertCreated();
+    }
 }

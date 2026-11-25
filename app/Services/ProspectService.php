@@ -39,7 +39,9 @@ class ProspectService
             $prospect->save();
 
             $prospect->products()->sync($productIds);
-            app(ProductConfigurationService::class)->applyTo($prospect, $data['product_configurations'] ?? []);
+            $configurator = app(ProductConfigurationService::class);
+            $configurator->applyTo($prospect, $data['product_configurations'] ?? []);
+            $configurator->validateBundle($prospect);
             $this->transitions->recordHistory($prospect, null, $stage, $reason, $note);
 
             return $prospect->load(Prospect::defaultRelations());
@@ -69,6 +71,10 @@ class ProspectService
             if (! empty($data['product_configurations'])) {
                 app(ProductConfigurationService::class)->applyTo($prospect, $data['product_configurations']);
                 $prospect->touch();
+            }
+
+            if (array_key_exists('product_ids', $data) || ! empty($data['product_configurations'])) {
+                app(ProductConfigurationService::class)->validateBundle($prospect);
             }
 
             $prospect->save();
