@@ -26,7 +26,7 @@ class SchedulerLogSubscriber
     {
         $context = [
             'task' => $this->name($event->task),
-            'duration_s' => round($event->runtime, 3),
+            'duration_s' => sprintf('%.3f', $event->runtime),
             'exit_code' => $event->task->exitCode,
         ];
 
