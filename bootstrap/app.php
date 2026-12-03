@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias(['permission' => EnsurePermission::class]);
+        // Token-only API: there is no web login page to redirect guests to,
+        // so an unauthenticated request is a JSON 401 whatever its headers.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Every /api response is JSON in the standard envelope, including errors.

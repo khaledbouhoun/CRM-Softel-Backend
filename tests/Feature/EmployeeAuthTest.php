@@ -314,4 +314,13 @@ class EmployeeAuthTest extends TestCase
         config(['crm.require_allowed_network' => false]);
         $this->login()->assertOk();
     }
+
+    public function test_a_guest_without_json_headers_still_gets_a_json_401(): void
+    {
+        $this->app['auth']->forgetGuards();
+
+        $this->get('/api/v1/auth/me')
+            ->assertStatus(401)
+            ->assertJsonPath('error_code', 'UNAUTHENTICATED');
+    }
 }
