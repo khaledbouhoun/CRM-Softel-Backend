@@ -42,7 +42,7 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            $table->unique(['from_status_id', 'to_status_id']);
+            $table->unique(['from_status_id', 'to_status_id'], 'ist_from_to_unique');
         });
 
         Schema::create('intervention_priorities', function (Blueprint $table) {
@@ -76,7 +76,7 @@ return new class extends Migration
             $table->dateTime('closed_at')->nullable();
             $table->timestamps();
 
-            $table->index(['intervention_status_id', 'intervention_priority_id']);
+            $table->index(['intervention_status_id', 'intervention_priority_id'], 'interventions_status_priority_idx');
             $table->index(['prospect_id', 'source']);
             $table->index(['is_published', 'published_at']);
             $table->index('scheduled_at');
