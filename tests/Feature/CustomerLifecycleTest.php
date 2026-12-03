@@ -48,7 +48,7 @@ class CustomerLifecycleTest extends TestCase
         [$account, $headers] = $this->signedIn($prospect);
         $this->assertFalse($this->getJson(self::PORTAL.'/me', $headers)->json('data.is_customer'));
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => [$this->product->id], 'note' => 'Signed contract'], ['X-Employee-Name' => 'Samir'])
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$this->product->id], 'note' => 'Signed contract'], ['X-Employee-Name' => 'Samir'])
             ->assertOk()->assertJsonPath('data.id', $prospect->id)->assertJsonPath('data.is_customer', true)
             ->assertJsonPath('data.converted_by', 'Samir')->assertJsonPath('data.sales_stage.id', $this->wonStage->id);
 
@@ -70,8 +70,8 @@ class CustomerLifecycleTest extends TestCase
     public function test_second_conversion_is_refused_and_unconverted_prospects_are_not_customers(): void
     {
         $prospect = $this->prospect();
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", [])->assertOk();
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", [])->assertStatus(409)->assertJsonPath('error_code', 'ALREADY_CUSTOMER');
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, ])->assertOk();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, ])->assertStatus(409)->assertJsonPath('error_code', 'ALREADY_CUSTOMER');
 
         $other = $this->prospect();
         $this->getJson(self::API.'/customers')->assertJsonPath('meta.total', 1);
@@ -250,7 +250,7 @@ class CustomerLifecycleTest extends TestCase
     {
         $prospect = $this->prospect();
         $activity = Activity::factory()->create(['prospect_id' => $prospect->id]);
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => []])->assertOk();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => []])->assertOk();
 
         $response = $this->getJson(self::API."/customers/{$prospect->id}")->assertOk()
             ->assertJsonPath('data.prospect.id', $prospect->id)
@@ -265,7 +265,7 @@ class CustomerLifecycleTest extends TestCase
         $withPlan = Prospect::factory()->inStage($this->demoStage)->create(['name' => 'Plan Co', 'email' => 'plan@example.test']);
         $noPlan = Prospect::factory()->inStage($this->demoStage)->create(['name' => 'NoPlan Co']);
         foreach ([$withPlan, $noPlan] as $p) {
-            $this->postJson(self::API."/prospects/{$p->id}/convert", ['product_ids' => []])->assertOk();
+            $this->postJson(self::API."/prospects/{$p->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => []])->assertOk();
         }
         // Conversion starts a free maintenance period; set known dates for the filters.
         Subscription::query()->where('prospect_id', $withPlan->id)->where('type', Subscription::MAINTENANCE)

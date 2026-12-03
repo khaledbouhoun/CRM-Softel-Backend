@@ -8,8 +8,6 @@ class PortalRenewRequest extends ApiFormRequest
     {
         return [
             'years' => ['required', 'integer', 'min:1', 'max:5'],
-            'workstations_count' => ['required', 'integer', 'min:1', 'max:999'],
-            'dossiers_count' => ['required', 'integer', 'min:1', 'max:999'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

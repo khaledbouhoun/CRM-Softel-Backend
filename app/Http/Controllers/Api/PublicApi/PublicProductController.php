@@ -21,7 +21,7 @@ class PublicProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         $locale = $this->locale($request);
-        $items = Product::query()->onWeb()->orderBy('sort_order')->orderBy('id')->get()
+        $items = Product::query()->onWeb()->with(['plans.rules.module', 'modules'])->orderBy('sort_order')->orderBy('id')->get()
             ->filter(fn (Product $p) => filled($p->slug))
             ->map(fn (Product $p) => PublicProductPresenter::item($p, $locale))->values()->all();
 
@@ -31,7 +31,7 @@ class PublicProductController extends Controller
 
     public function show(Request $request, string $slug): JsonResponse
     {
-        $product = Product::query()->onWeb()->where('slug', $slug)->first();
+        $product = Product::query()->onWeb()->with(['plans.rules.module', 'modules'])->where('slug', $slug)->first();
 
         if (! $product) {
             return ApiResponse::error('Product not found.', 404, 'NOT_FOUND');

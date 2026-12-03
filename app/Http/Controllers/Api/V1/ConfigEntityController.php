@@ -9,6 +9,7 @@ use App\Http\Resources\Api\V1\ConfigEntityResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\AppointmentType;
 use App\Models\Holiday;
+use App\Models\InterventionDetail;
 use App\Models\InterventionPriority;
 use App\Models\InterventionStatus;
 use App\Models\InterventionStatusTransition;
@@ -42,7 +43,11 @@ class ConfigEntityController extends Controller
                 'date' => ['required', 'date', 'unique:holidays,date'], 'name' => ['required', 'string', 'max:150'], 'is_active' => $common['is_active']]],
             'intervention-types' => ['model' => InterventionType::class, 'order' => ['sort_order', 'id'], 'rules' => [
                 'code' => ['required', 'string', 'max:40', 'regex:/^[a-z][a-z0-9_]*$/', 'unique:intervention_types,code'],
-                'name' => ['required', 'string', 'max:120'], 'source' => ['required', 'in:customer,employee,both'], 'color' => $color, ...$common]],
+                'name' => ['required', 'string', 'max:120'], 'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+                'source' => ['required', 'in:customer,employee,both'], 'color' => $color, ...$common]],
+            'intervention-details' => ['model' => InterventionDetail::class, 'order' => ['sort_order', 'name', 'id'], 'rules' => [
+                'name' => ['required', 'string', 'max:150'],
+                'intervention_type_id' => ['sometimes', 'nullable', 'integer', 'exists:intervention_types,id'], ...$common]],
             'intervention-statuses' => ['model' => InterventionStatus::class, 'order' => ['sort_order', 'id'], 'rules' => [
                 'code' => ['required', 'string', 'max:40', 'regex:/^[a-z][a-z0-9_]*$/', 'unique:intervention_statuses,code'],
                 'name' => ['required', 'string', 'max:120'], 'customer_label' => ['required', 'string', 'max:120'], 'color' => $color,

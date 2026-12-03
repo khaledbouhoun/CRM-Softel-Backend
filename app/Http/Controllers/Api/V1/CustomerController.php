@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ProductRelation;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\AddCustomerQuotaRequest;
 use App\Http\Requests\Api\V1\ConvertCustomerRequest;
+use App\Http\Requests\Api\V1\CustomerTimelineRequest;
 use App\Http\Requests\Api\V1\PaginationRequest;
 use App\Http\Resources\Api\V1\ActivityResource;
 use App\Http\Resources\Api\V1\AppointmentResource;
@@ -18,7 +20,12 @@ use App\Models\Intervention;
 use App\Models\Prospect;
 use App\Models\Subscription;
 use App\Models\Trial;
+use App\Exceptions\BusinessRuleException;
+use App\Services\CustomerEventRecorder;
+use App\Services\CustomerTimelineService;
 use App\Services\ProspectConversionService;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 
 /** Customers = converted prospects (same rows, same ids). */
@@ -82,12 +89,12 @@ class CustomerController extends Controller
     public function show(Prospect $prospect): JsonResponse
     {
         $prospect->load([...Prospect::defaultRelations(), 'stageHistories.fromStage', 'stageHistories.toStage', 'stageHistories.lossReason']);
-        $products = $prospect->products()->withPivot('purchased_at')->get();
+        $products = $prospect->products()->with(['plans.rules.module', 'modules'])->get();
         $accounts = $prospect->portalAccounts()->get(['id', 'name', 'email', 'phone', 'is_active', 'last_login_at']);
 
         return ApiResponse::success([
             'prospect' => (new ProspectResource($prospect))->resolve(),
-            'products' => $products->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'purchased_at' => $p->pivot->purchased_at])->all(),
+            'products' => $products->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'purchased_at' => $p->pivot->purchased_at, 'plan_id' => $p->pivot->plan_id, 'configuration' => $p->pivot->configuration])->all(),
             'portal_accounts' => $accounts->map(fn ($a) => [
                 'id' => $a->id, 'name' => $a->name, 'email' => $a->email, 'phone' => $a->phone,
                 'is_active' => $a->is_active, 'last_login_at' => $a->last_login_at?->toIso8601String(),
@@ -117,9 +124,58 @@ class CustomerController extends Controller
     {
         $converted = $this->conversion->convert(
             $prospect, $request->validated('product_ids', []), $request->validated('note'),
-            $this->actor($request), $request->validated('won_stage_id'),
+            $this->actor($request), $request->validated('won_stage_id'), $request->validated('product_configurations', []),
+            (int) $request->validated('workstations_count'), (int) $request->validated('dossiers_count'),
         );
 
         return ApiResponse::success(new ProspectResource($converted), 'Prospect converted to customer.');
+    }
+
+    /** Staff add Postes (PCs) or Dossiers to a customer; the change is written to the client history register. */
+    public function addQuota(AddCustomerQuotaRequest $request, Prospect $prospect, CustomerEventRecorder $events): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $kind = (string) $request->validated('kind');
+        $quantity = (int) $request->validated('quantity');
+        $note = $request->validated('note');
+
+        [$customer, $event] = DB::transaction(function () use ($prospect, $kind, $quantity, $note, $actor, $events) {
+            $locked = Prospect::query()->lockForUpdate()->findOrFail($prospect->id);
+            if (! $locked->isCustomer()) {
+                throw new BusinessRuleException('Only a customer has Postes / Dossiers.', 'NOT_CUSTOMER', [], 422);
+            }
+
+            $column = $kind === 'workstation' ? 'workstations_count' : 'dossiers_count';
+            $before = (int) $locked->{$column};
+            $after = $before + $quantity;
+            $locked->forceFill([$column => $after])->save();
+
+            $label = $kind === 'workstation' ? 'Poste(s)' : 'Dossier(s)';
+            $event = $events->record($locked->id, 'quota_change', $kind === 'workstation' ? 'workstation_added' : 'dossier_added',
+                "+{$quantity} {$label} ({$before} → {$after})", $note,
+                ['kind' => $kind, 'before' => $before, 'added' => $quantity, 'after' => $after], $actor);
+
+            return [$locked, $event];
+        });
+
+        return ApiResponse::success([
+            'workstations_count' => (int) $customer->workstations_count,
+            'dossiers_count' => (int) $customer->dossiers_count,
+            'event' => ['id' => $event->id, 'kind' => $kind, 'before' => $event->metadata['before'], 'added' => $quantity, 'after' => $event->metadata['after'], 'note' => $note, 'actor_name' => $actor],
+        ], 'Quota updated.');
+    }
+
+    /** Unified, chronological client history (newest first). Filter: category. Paginated with per_page/page. */
+    public function timeline(CustomerTimelineRequest $request, Prospect $prospect, CustomerTimelineService $timeline): JsonResponse
+    {
+        $feed = $timeline->feed($prospect, $request->validated('category'));
+        $perPage = (int) $request->validated('per_page', 50);
+        $page = max(1, (int) $request->validated('page', 1));
+        $paginator = new LengthAwarePaginator($feed->forPage($page, $perPage)->values(), $feed->count(), $perPage, $page);
+
+        return ApiResponse::success($paginator->items(), 'Timeline retrieved successfully.', 200, [
+            'current_page' => $paginator->currentPage(), 'last_page' => $paginator->lastPage(), 'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(), 'from' => $paginator->firstItem(), 'to' => $paginator->lastItem(),
+        ]);
     }
 }

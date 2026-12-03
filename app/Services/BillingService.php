@@ -18,11 +18,13 @@ use Illuminate\Validation\ValidationException;
  * Cash-only billing rules:
  *  - a lifetime license never expires; only the maintenance & support plan has an expiry date;
  *  - maintenance always ends on a December 31st (free first period: before April 1st -> this year, else next year);
- *  - a customer asks for a renewal quote (years, workstations, dossiers); staff price it (proforma), then mark it paid
+ *  - a customer asks for a renewal quote (years + notes; staff already know the customer's Postes / Dossiers); staff price it (proforma), then mark it paid
  *    once the cash is received, and only then is the maintenance period extended by whole calendar years.
  */
 class BillingService
 {
+    public function __construct(private readonly CustomerEventRecorder $events) {}
+
     public function disk(): ?string
     {
         return config('crm.uploads.disk');
@@ -74,13 +76,15 @@ class BillingService
     }
 
     /**
-     * Customer-facing quote request: years, workstations (PCs) and dossiers (databases). Staff price it later.
+     * Customer-facing quote request: years and notes. Staff price it later from the customer's own quotas.
      * One open request per customer: asking again updates it and sends it back to "pending_quote".
      */
-    public function requestRenewal(PortalAccount $account, int $years, int $workstations, int $dossiers, ?string $notes): RenewalRequest
+    public function requestRenewal(PortalAccount $account, int $years, ?string $notes): RenewalRequest
     {
-        return DB::transaction(function () use ($account, $years, $workstations, $dossiers, $notes) {
-            $details = ['years' => $years, 'workstations_count' => $workstations, 'dossiers_count' => $dossiers, 'notes' => $notes, 'portal_account_id' => $account->id];
+        return DB::transaction(function () use ($account, $years, $notes) {
+            $details = ['years' => $years, 'notes' => $notes, 'portal_account_id' => $account->id];
+            $this->events->record((int) $account->prospect_id, 'billing', 'renewal_requested', "Renewal quote requested ({$years} year(s))", $notes,
+                ['years' => $years], $account->name, 'renewal_request');
 
             $request = RenewalRequest::query()->where('prospect_id', $account->prospect_id)->whereIn('status', RenewalRequest::OPEN)->lockForUpdate()->first();
 
@@ -114,6 +118,8 @@ class BillingService
             }
 
             $request->update(['status' => RenewalRequest::QUOTED, 'amount_dzd' => $amountDzd, 'quoted_at' => now(), 'quoted_by' => $by]);
+            $this->events->record($request->prospect_id, 'billing', 'proforma_quoted', "Proforma {$request->reference} issued", null,
+                ['amount_dzd' => $amountDzd, 'years' => $request->years, 'reference' => $request->reference], $by, 'renewal_request', $request->id);
 
             $invoice = $request->invoice()->first();
             if ($invoice) {
@@ -148,22 +154,29 @@ class BillingService
             $sub = $this->maintenance($request->prospect_id);
             $active = $sub && $sub->isActive();
 
+            $expiry = $this->extendedExpiry($sub, $paidAt, $request->years);
             Subscription::query()->updateOrCreate(
                 ['prospect_id' => $request->prospect_id, 'type' => Subscription::MAINTENANCE],
-                ['status' => 'active', 'starts_at' => $active ? $sub->starts_at : $paidAt, 'expires_at' => $this->extendedExpiry($sub, $paidAt, $request->years)],
+                ['status' => 'active', 'starts_at' => $active ? $sub->starts_at : $paidAt, 'expires_at' => $expiry],
             );
+            $this->events->record($request->prospect_id, 'billing', 'renewal_paid', "Renewal {$request->reference} paid in cash", null,
+                ['amount_dzd' => $request->amount_dzd, 'years' => $request->years, 'expires_at' => $expiry->toDateString()], $by, 'renewal_request', $request->id, $paidAt);
 
             return $request->refresh()->load('invoice');
         });
     }
 
     /** Staff set the maintenance period directly (first setup, corrections). */
-    public function setMaintenance(Prospect $prospect, Carbon $startsAt, Carbon $expiresAt): Subscription
+    public function setMaintenance(Prospect $prospect, Carbon $startsAt, Carbon $expiresAt, ?string $by = null): Subscription
     {
-        return Subscription::query()->updateOrCreate(
+        $sub = Subscription::query()->updateOrCreate(
             ['prospect_id' => $prospect->id, 'type' => Subscription::MAINTENANCE],
             ['starts_at' => $startsAt, 'expires_at' => $expiresAt, 'status' => $expiresAt->gte(now()) ? 'active' : 'expired'],
         );
+        $this->events->record($prospect->id, 'billing', 'maintenance_set', 'Maintenance period set', null,
+            ['starts_at' => $startsAt->toDateString(), 'expires_at' => $expiresAt->toDateString()], $by, 'subscription', $sub->id);
+
+        return $sub;
     }
 
     /** @param array{type: string, amount_dzd: int, status?: string, paid_at?: ?string} $data */
@@ -171,11 +184,15 @@ class BillingService
     {
         $paid = ($data['status'] ?? Invoice::PENDING_CASH) === Invoice::PAID_CASH;
 
-        return $this->withUniqueReference('SOF', 'invoices', fn (string $ref) => Invoice::query()->create([
+        $invoice = $this->withUniqueReference('SOF', 'invoices', fn (string $ref) => Invoice::query()->create([
             'prospect_id' => $prospect->id, 'reference' => $ref, 'type' => $data['type'], 'amount_dzd' => (int) $data['amount_dzd'],
             'status' => $paid ? Invoice::PAID_CASH : Invoice::PENDING_CASH, 'issued_at' => now(),
             'paid_at' => $paid ? ($data['paid_at'] ?? now()) : null, 'created_by' => $by,
         ]));
+        $this->events->record($prospect->id, 'billing', $paid ? 'invoice_paid' : 'invoice_created', "Invoice {$invoice->reference} ".($paid ? 'created (paid)' : 'created'), null,
+            ['amount_dzd' => $invoice->amount_dzd, 'type' => $invoice->type, 'reference' => $invoice->reference], $by, 'invoice', $invoice->id);
+
+        return $invoice;
     }
 
     /** A renewal invoice is confirmed through its request (it must also extend the subscription). */
@@ -189,6 +206,8 @@ class BillingService
             $this->confirmRenewal($invoice->renewalRequest, $paidAt, $by);
         } else {
             $invoice->update(['status' => Invoice::PAID_CASH, 'paid_at' => $paidAt]);
+            $this->events->record($invoice->prospect_id, 'billing', 'invoice_paid', "Invoice {$invoice->reference} paid in cash", null,
+                ['amount_dzd' => $invoice->amount_dzd, 'reference' => $invoice->reference], $by, 'invoice', $invoice->id, $paidAt);
         }
 
         return $invoice->refresh();

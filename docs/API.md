@@ -178,6 +178,8 @@ Fields marked *(list/detail)* are present only where noted.
 
 ### 3.3 Product
 
+> Products sold through plans (GestCom Basic/Standard/Full...) also carry a `configurator` block; see [PRODUCT_CONFIGURATOR.md](PRODUCT_CONFIGURATOR.md).
+
 ```json
 {
   "id": 3,
@@ -933,3 +935,36 @@ Only if never referenced by a prospect or stage history, else `409 RESOURCE_IN_U
 ---
 
 Customer journey additions (conversion, appointments/holds, trials, interventions, scheduling settings, customer portal API): see [PORTAL_AND_WORKFLOWS.md](PORTAL_AND_WORKFLOWS.md).
+
+---
+
+## Website news / announcements
+
+Open-ended posts published from the desktop app to the public website. There is no fixed "type": the optional
+badge, event time and call-to-action describe any use (maintenance notice, milestone, survey link, promo).
+
+### Staff API (`/api/v1`, LAN only)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/news` | Paginated. Filters: `search` (title, content, badge), `is_published`, `is_pinned`, `badge`, `per_page`, `page`. Pinned first, then newest. |
+| POST | `/news` | JSON or `multipart/form-data` (with an `image` file). Required: `title`, `content` (Markdown). |
+| GET | `/news/{id}` | |
+| PUT/PATCH | `/news/{id}` | JSON, partial. Send `null` to clear an optional field. |
+| DELETE | `/news/{id}` | Also deletes the image file. |
+| POST | `/news/{id}/image` | Multipart `image` (jpg, png, webp, gif, max 5 MB; SVG refused). Replaces the previous file. |
+| DELETE | `/news/{id}/image` | |
+
+Fields: `title` (200), `slug` (optional, generated from the title, unique), `content`, `badge_text` (50, free text),
+`badge_color` (`primary|success|warning|danger|info|neutral` or `#RGB`/`#RRGGBB`), `action_url` (http/https),
+`action_button_text` (needs `action_url`), `event_time` (free text, 150), `is_pinned`, `is_published` (default true),
+`published_at` (default: now when published; a future date schedules the post). Responses add `image_url` and `is_live`.
+
+### Public API (`/api/public/v1`, no authentication, `Cache-Control: public, max-age=60`)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/news` | Live posts only (published and not scheduled), pinned first then newest. `per_page` (max 50), `page`. |
+| GET | `/news/{slug}` | 404 for drafts, scheduled and unknown posts. |
+
+Images are stored on the `public` disk (`php artisan storage:link` must exist) and returned as absolute `image_url`s.

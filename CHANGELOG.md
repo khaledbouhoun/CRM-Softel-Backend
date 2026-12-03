@@ -7,6 +7,12 @@ releases yet, so entries are grouped by date from the Git history.
 ## [Unreleased]
 
 ### Added
+- Product configurator: products are sold through data-driven plans (`product_plans`), modules/add-ons (`product_modules`) and per-plan rules (`plan_module_rules`) instead of one fixed product per tier. Variants (A/B), levels (low/standard/high), exclusive groups (KIT vs EN) and inherited variants (Importation) are rows, not code. `prospect_products` gains nullable `plan_id` + `configuration` JSON (existing rows untouched).
+- `ProductConfigurationService` + `ValidateProductConfiguration` rule validate/normalise a configuration; `product_configurations` accepted on prospect create/update and customer conversion (required at conversion for products that have plans).
+- `GET|PUT /api/v1/products/{id}/configurator` (schema admin), `POST .../configurator/validate`; `configurator` block on product resources, `plans` + `modules` on the public catalogue and portal products, `configuration` on customer/portal products.
+- `GestComConfiguratorSeeder` (Basic / Standard A|B / Full + modules + add-ons): `php artisan db:seed --class=GestComConfiguratorSeeder`.
+- `OneProductPerPack` is kept for legacy pack-based catalogues.
+- Website news / announcements: `news_posts` table, staff API (`/api/v1/news`, image upload) and public read-only API (`/api/public/v1/news`, pinned first, scheduled posts hidden until their date).
 - Project documentation: README rewrite, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`, this changelog.
 - GitHub Actions workflow running the test suite and Pint; issue and pull request templates.
 - Missing upload variables (`CRM_UPLOAD_DISK`, `CRM_*_MAX_KB`) in `.env.example`.

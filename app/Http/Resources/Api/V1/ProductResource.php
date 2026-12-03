@@ -31,6 +31,10 @@ class ProductResource extends ApiResource
             'tech_stack_i18n' => $this->tech_stack_i18n,
             'sort_order' => $this->sort_order,
             'prospects_count' => $this->whenCounted('prospects'),
+            'configurator' => $this->when($this->relationLoaded('plans'), fn () => ProductConfiguratorPresenter::schema($this->resource)),
+            // Present when the product is read through a prospect: the customer's saved plan/variants/modules/add-ons.
+            'plan_id' => $this->whenPivotLoaded('prospect_products', fn () => $this->pivot->plan_id),
+            'configuration' => $this->whenPivotLoaded('prospect_products', fn () => ProductConfiguratorPresenter::configuration($this->resource, $this->pivot->configuration)),
             'created_at' => $this->iso($this->created_at),
             'updated_at' => $this->iso($this->updated_at),
         ];

@@ -27,7 +27,7 @@ class RenewalRequest extends Model
 
     protected function casts(): array
     {
-        return ['confirmed_at' => LocalDateTime::class, 'quoted_at' => LocalDateTime::class, 'years' => 'integer', 'amount_dzd' => 'integer', 'workstations_count' => 'integer', 'dossiers_count' => 'integer'];
+        return ['confirmed_at' => LocalDateTime::class, 'quoted_at' => LocalDateTime::class, 'years' => 'integer', 'amount_dzd' => 'integer'];
     }
 
     public function prospect(): BelongsTo

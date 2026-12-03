@@ -17,6 +17,7 @@ use App\Http\Resources\Api\V1\SalesStageResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\AppointmentType;
 use App\Models\EmployeeSession;
+use App\Models\InterventionDetail;
 use App\Models\InterventionPriority;
 use App\Models\InterventionStatus;
 use App\Models\InterventionType;
@@ -88,6 +89,7 @@ class SystemController extends Controller
             'wilayas' => Wilayas::all(),
             'appointment_types' => AppointmentType::query()->orderBy('sort_order')->get()->map(fn ($m) => (new ConfigEntityResource($m))->resolve())->all(),
             'intervention_types' => InterventionType::query()->orderBy('sort_order')->get()->map(fn ($m) => (new ConfigEntityResource($m))->resolve())->all(),
+            'intervention_details' => InterventionDetail::query()->orderBy('sort_order')->orderBy('name')->get()->map(fn ($m) => (new ConfigEntityResource($m))->resolve())->all(),
             'intervention_statuses' => InterventionStatus::query()->orderBy('sort_order')->get()->map(fn ($m) => (new ConfigEntityResource($m))->resolve())->all(),
             'intervention_priorities' => InterventionPriority::query()->orderBy('sort_order')->get()->map(fn ($m) => (new ConfigEntityResource($m))->resolve())->all(),
             'scheduling' => app(SchedulingService::class)->settings(),

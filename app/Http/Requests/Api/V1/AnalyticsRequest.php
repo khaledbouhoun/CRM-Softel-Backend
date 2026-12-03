@@ -10,6 +10,7 @@ class AnalyticsRequest extends ApiFormRequest
             'range' => ['sometimes', 'in:month,quarter,year,all'],
             'from' => ['sometimes', 'nullable', 'date'],
             'to' => ['sometimes', 'nullable', 'date', 'after_or_equal:from'],
+            'intervention_type_id' => ['sometimes', 'nullable', 'integer', 'exists:intervention_types,id'],
         ];
     }
 }

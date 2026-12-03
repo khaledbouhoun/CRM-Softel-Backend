@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Portal\PortalBillingController;
 use App\Http\Controllers\Api\Portal\PortalController;
 use App\Http\Controllers\Api\Portal\PortalInterventionController;
 use App\Http\Controllers\Api\Portal\PortalReleaseController;
+use App\Http\Controllers\Api\PublicApi\PublicNewsController;
 use App\Http\Controllers\Api\PublicApi\PublicProductController;
 use App\Http\Middleware\AuthenticatePortalAccount;
 use App\Http\Middleware\PortalServiceKey;
@@ -24,6 +25,8 @@ Route::prefix('api/public/v1')->name('public.')
     ->group(function () {
         Route::get('products', [PublicProductController::class, 'index'])->name('products.index');
         Route::get('products/{slug}', [PublicProductController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('products.show');
+        Route::get('news', [PublicNewsController::class, 'index'])->name('news.index');
+        Route::get('news/{slug}', [PublicNewsController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('news.show');
     });
 
 Route::prefix('api/portal/v1')->name('portal.')

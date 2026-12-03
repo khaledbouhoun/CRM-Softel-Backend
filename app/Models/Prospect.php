@@ -45,7 +45,7 @@ class Prospect extends Model
 
     protected function casts(): array
     {
-        return ['converted_at' => LocalDateTime::class];
+        return ['converted_at' => LocalDateTime::class, 'workstations_count' => 'integer', 'dossiers_count' => 'integer'];
     }
 
     /** Prospects/customers linked to a product (interest and/or ownership, see ProductRelation). */
@@ -114,6 +114,7 @@ class Prospect extends Model
     {
         return $this->belongsToMany(Product::class, 'prospect_products')
             ->using(ProspectProduct::class)
+            ->withPivot(['purchased_at', 'plan_id', 'configuration'])
             ->withTimestamps();
     }
 

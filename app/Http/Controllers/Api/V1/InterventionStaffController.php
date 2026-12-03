@@ -17,6 +17,8 @@ use App\Models\InterventionStatusTransition;
 use App\Services\AttachmentResponder;
 use App\Services\InterventionService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** After-sales triage for employees (all employees have the same access). */
@@ -24,7 +26,7 @@ class InterventionStaffController extends Controller
 {
     private const LIST_WITH = ['type', 'status', 'priority', 'prospect', 'product'];
 
-    private const DETAIL_WITH = [...self::LIST_WITH, 'customers', 'messages.attachments', 'messages.status', 'messages.fromStatus', 'messages.account', 'attachments'];
+    private const DETAIL_WITH = [...self::LIST_WITH, 'details', 'customers', 'messages.attachments', 'messages.status', 'messages.fromStatus', 'messages.account', 'attachments'];
 
     public function __construct(private readonly InterventionService $interventions) {}
 
@@ -44,6 +46,11 @@ class InterventionStaffController extends Controller
             ->when($v['source'] ?? null, fn ($q, $s) => $q->where('source', $s))
             ->when($v['assigned_employee'] ?? null, fn ($q, $e) => $q->where('assigned_employee', $e))
             ->when($v['prospect_id'] ?? null, fn ($q, $id) => $q->where('prospect_id', $id))
+            ->when(trim((string) ($v['search'] ?? '')), function ($q, $term) {
+                $like = '%'.addcslashes($term, '%_\\').'%';
+                $q->where(fn ($w) => $w->whereHas('prospect', fn ($p) => $p->where('name', 'like', $like))
+                    ->orWhereHas('customers', fn ($c) => $c->where('name', 'like', $like)));
+            })
             ->when(array_key_exists('open', $v), fn ($q) => $q->whereHas('status', fn ($s) => $s->where('is_closed', ! $v['open'])))
             ->orderByRaw('intervention_priority_id is null')
             ->orderBy('intervention_priority_id')->orderByDesc('id')
@@ -66,14 +73,20 @@ class InterventionStaffController extends Controller
 
     public function update(UpdateInterventionRequest $request, Intervention $intervention): JsonResponse
     {
-        $intervention->update($request->validated());
+        $this->interventions->updateFromEmployee($intervention, $request->validated());
 
         return ApiResponse::success($this->detail($intervention), 'Intervention updated.');
     }
 
     public function transition(InterventionTransitionRequest $request, Intervention $intervention): JsonResponse
     {
-        $this->interventions->transition($intervention, (int) $request->validated('status_id'), 'employee', $this->actor($request), $request->validated('customer_message'));
+        DB::transaction(function () use ($request, $intervention) {
+            $this->interventions->transition($intervention, (int) $request->validated('status_id'), 'employee', $this->actor($request), $request->validated('customer_message'));
+            $this->interventions->saveConsultation($intervention, Arr::only($request->validated(), ['consultation_note', 'detail_ids']));
+            if (array_key_exists('customer_resolution', $request->validated())) {
+                $intervention->refresh()->update(['customer_resolution' => $request->validated('customer_resolution')]);
+            }
+        });
 
         return ApiResponse::success($this->detail($intervention), 'Status updated.');
     }

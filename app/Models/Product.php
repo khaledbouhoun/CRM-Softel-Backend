@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
@@ -54,6 +55,22 @@ class Product extends Model
         return $this->belongsToMany(Prospect::class, 'prospect_products')
             ->using(ProspectProduct::class)
             ->withTimestamps();
+    }
+
+    public function plans(): HasMany
+    {
+        return $this->hasMany(ProductPlan::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function modules(): HasMany
+    {
+        return $this->hasMany(ProductModule::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /** True when the product is sold through configurable plans (see ProductConfigurationService). */
+    public function hasPlans(): bool
+    {
+        return $this->plans()->where('is_active', true)->exists();
     }
 
     public function pack(): BelongsTo

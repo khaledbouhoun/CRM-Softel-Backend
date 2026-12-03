@@ -43,9 +43,10 @@ final class PortalPresenter
     }
 
     /** @return array<string, mixed> */
-    public static function product(Product $p): array
+    public static function product(Product $p, ?array $configuration = null): array
     {
         $p->loadMissing('pack');
+        $schema = ProductConfiguratorPresenter::schema($p, activeOnly: true);
 
         return [
             'id' => $p->id, 'name' => $p->name, 'slug' => $p->slug, 'description' => $p->description,
@@ -54,6 +55,10 @@ final class PortalPresenter
             'features' => $p->features ?? [], 'specifications' => $p->specifications ?? [],
             'pack' => $p->pack_id ? ['id' => $p->pack_id, 'code' => $p->pack?->code, 'name' => $p->pack?->name] : null,
             'has_demo' => filled($p->demo_url),
+            'plans' => $schema['has_plans'] ? $schema['plans'] : [],
+            'modules' => $schema['has_plans'] ? $schema['modules'] : [],
+            // The customer's exact licence (owned products only): plan, variants, modules and add-ons.
+            'configuration' => ProductConfiguratorPresenter::configuration($p, $configuration),
         ];
     }
 
@@ -117,7 +122,7 @@ final class PortalPresenter
             'id' => $i->id, 'reference' => $i->reference, 'source' => $i->source, 'title' => $i->title,
             'type' => ['code' => $i->type->code, 'name' => $i->type->name, 'color' => $i->type->color],
             'status' => ['label' => $i->status->customer_label, 'color' => $i->status->color, 'awaits_customer' => $i->status->awaits_customer, 'is_closed' => $i->status->is_closed],
-            'can_reply' => ! $i->status->is_closed,
+            'can_reply' => ! $i->status->is_closed && ($i->source !== 'employee' || ($i->is_published && $i->allow_customer_chat)),
             'product' => $i->product ? ['id' => $i->product->id, 'name' => $i->product->name] : null,
             'created_at' => self::iso($i->created_at), 'updated_at' => self::iso($i->updated_at),
             'resolution' => $i->customer_resolution,

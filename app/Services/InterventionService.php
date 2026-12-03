@@ -55,8 +55,10 @@ class InterventionService
     {
         $type = $this->activeType((int) $data['intervention_type_id'], ['employee', 'both']);
         $customerIds = array_values(array_unique(array_map('intval', $data['customer_ids'] ?? [])));
+        $published = (bool) ($data['is_published'] ?? false);
+        $chat = $this->chatAllowed((bool) ($data['allow_customer_chat'] ?? false), count($customerIds));
 
-        return DB::transaction(function () use ($data, $type, $customerIds, $by) {
+        return DB::transaction(function () use ($data, $type, $customerIds, $by, $published, $chat) {
             $intervention = Intervention::query()->create([
                 'reference' => $this->reference(), 'source' => 'employee', 'intervention_type_id' => $type->id,
                 'intervention_status_id' => $this->initialStatus()->id,
@@ -64,11 +66,78 @@ class InterventionService
                 'prospect_id' => count($customerIds) === 1 ? $customerIds[0] : null,
                 'product_id' => $data['product_id'] ?? null, 'title' => $data['title'], 'description' => $data['description'],
                 'assigned_employee' => $data['assigned_employee'] ?? $by, 'scheduled_at' => $data['scheduled_at'] ?? null,
+                'is_published' => $published, 'published_at' => $published ? now() : null,
+                'allow_customer_chat' => $chat, 'customer_resolution' => $data['customer_resolution'] ?? null,
             ]);
             $intervention->customers()->sync($customerIds);
+            $this->saveConsultation($intervention, $data);
 
             return $intervention;
         });
+    }
+
+    /**
+     * Staff edit (PATCH): fields, visibility and chat switch, consultation. Chat stays off for group interventions.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateFromEmployee(Intervention $intervention, array $data): Intervention
+    {
+        return DB::transaction(function () use ($intervention, $data) {
+            $locked = Intervention::query()->lockForUpdate()->findOrFail($intervention->id);
+            $fields = array_intersect_key($data, array_flip(['intervention_priority_id', 'assigned_employee', 'scheduled_at', 'title', 'customer_resolution']));
+
+            if ((array_key_exists('is_published', $data) || array_key_exists('allow_customer_chat', $data)) && $locked->source !== 'employee') {
+                throw new BusinessRuleException('Visibility and chat settings only apply to employee interventions.', 'NOT_EMPLOYEE_INTERVENTION', [], 422);
+            }
+            if (array_key_exists('is_published', $data)) {
+                $published = (bool) $data['is_published'];
+                $fields['is_published'] = $published;
+                if ($published && ! $locked->is_published) {
+                    $fields['published_at'] = now();
+                }
+            }
+            if (array_key_exists('allow_customer_chat', $data)) {
+                $fields['allow_customer_chat'] = $this->chatAllowed((bool) $data['allow_customer_chat'], $this->customerCount($locked));
+            }
+
+            $locked->update($fields);
+            $this->saveConsultation($locked, $data);
+
+            return $locked;
+        });
+    }
+
+    /** Customers can act on an employee intervention only when it is published with client chat enabled. */
+    public function customerCanChat(Intervention $intervention): bool
+    {
+        return $intervention->source !== 'employee' || ($intervention->is_published && $intervention->allow_customer_chat);
+    }
+
+    /** Rejects customer actions on employee interventions without client chat. */
+    public function assertCustomerChat(Intervention $intervention): void
+    {
+        if (! $this->customerCanChat($intervention)) {
+            throw new BusinessRuleException('Replies are not enabled for this intervention.', 'CUSTOMER_CHAT_DISABLED', [], 403);
+        }
+    }
+
+    /** Group (multi-client) chats are refused to keep companies apart. */
+    private function chatAllowed(bool $requested, int $customerCount): bool
+    {
+        if ($requested && $customerCount > 1) {
+            throw new BusinessRuleException(
+                'Client chat cannot be enabled when several customers are linked.', 'GROUP_CHAT_FORBIDDEN',
+                ['allow_customer_chat' => ['Client chat cannot be enabled when several customers are linked.']], 422,
+            );
+        }
+
+        return $requested;
+    }
+
+    private function customerCount(Intervention $intervention): int
+    {
+        return max($intervention->customers()->count(), $intervention->prospect_id ? 1 : 0);
     }
 
     /** Moves along a configured transition. Customers may only use customer_allowed ones. */
@@ -100,6 +169,24 @@ class InterventionService
 
             return $locked;
         });
+    }
+
+    /**
+     * Stores the optional consultation note and/or the reusable detail topics (replaces the set when detail_ids is given).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveConsultation(Intervention $intervention, array $data): Intervention
+    {
+        if (array_key_exists('consultation_note', $data)) {
+            $note = is_string($data['consultation_note']) ? trim($data['consultation_note']) : null;
+            $intervention->update(['consultation_note' => $note === '' ? null : $note]);
+        }
+        if (array_key_exists('detail_ids', $data)) {
+            $intervention->details()->sync(array_values(array_unique(array_map('intval', (array) $data['detail_ids']))));
+        }
+
+        return $intervention;
     }
 
     /**

@@ -70,7 +70,7 @@ class BillingTest extends TestCase
         $this->getJson(self::PORTAL.'/billing', $this->keyHeaders())->assertStatus(401);
     }
 
-    private const REQ = ['years' => 1, 'workstations_count' => 3, 'dossiers_count' => 2, 'notes' => 'Two sites'];
+    private const REQ = ['years' => 1, 'notes' => 'Two sites'];
 
     /** Customer asks for a quote, staff price it: returns the renewal request id. */
     private function quotedRenewal(array $h, int $amount = 48000, array $request = self::REQ): int
@@ -96,7 +96,7 @@ class BillingTest extends TestCase
         $prospect = Prospect::factory()->inStage($this->wonStage)->create();
         $prospect->products()->attach($this->erp->id);
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => [$this->erp->id]])->assertOk();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$this->erp->id]])->assertOk();
 
         // Frozen clock: 2026-11-16 is after April 1st, so the free period runs to the end of next year.
         $sub = Subscription::where('prospect_id', $prospect->id)->where('type', 'maintenance')->first();
@@ -111,8 +111,8 @@ class BillingTest extends TestCase
         $this->postJson(self::PORTAL.'/billing/renew', ['years' => 2, 'workstations_count' => 3, 'dossiers_count' => 2, 'notes' => 'Two sites'], $h)->assertCreated()
             ->assertJsonPath('data.status', 'pending_quote')
             ->assertJsonPath('data.years', 2)
-            ->assertJsonPath('data.workstations_count', 3)
-            ->assertJsonPath('data.dossiers_count', 2)
+            ->assertJsonMissingPath('data.workstations_count')   // quotas are staff-managed on the customer, not part of the request
+            ->assertJsonMissingPath('data.dossiers_count')
             ->assertJsonPath('data.notes', 'Two sites')
             ->assertJsonPath('data.amount_dzd', null)
             ->assertJsonPath('data.reference', null);
@@ -121,7 +121,7 @@ class BillingTest extends TestCase
         $this->assertNull(Subscription::query()->where('type', 'maintenance')->first());
 
         // Asking again updates the open request instead of piling up duplicates.
-        $this->postJson(self::PORTAL.'/billing/renew', self::REQ, $h)->assertCreated()->assertJsonPath('data.years', 1)->assertJsonPath('data.workstations_count', 3);
+        $this->postJson(self::PORTAL.'/billing/renew', self::REQ, $h)->assertCreated()->assertJsonPath('data.years', 1);
         $this->assertSame(1, RenewalRequest::count());
         $this->getJson(self::PORTAL.'/billing', $h)->assertJsonPath('data.pending_renewal.status', 'pending_quote')->assertJsonMissingPath('data.renewal_price_per_year');
     }
@@ -147,7 +147,7 @@ class BillingTest extends TestCase
         $this->assertSame(50000, Invoice::first()->amount_dzd);
 
         // A new request from the customer sends it back to pricing and drops the old proforma invoice.
-        $this->postJson(self::PORTAL.'/billing/renew', ['years' => 2, 'workstations_count' => 5, 'dossiers_count' => 2], $h)->assertCreated()->assertJsonPath('data.status', 'pending_quote');
+        $this->postJson(self::PORTAL.'/billing/renew', ['years' => 2], $h)->assertCreated()->assertJsonPath('data.status', 'pending_quote');
         $this->assertSame(0, Invoice::count());
     }
 
@@ -168,9 +168,9 @@ class BillingTest extends TestCase
     {
         [, , $h] = $this->customerWith($this->erp);
 
-        $this->postJson(self::PORTAL.'/billing/renew', ['years' => 0, 'workstations_count' => 1, 'dossiers_count' => 1], $h)->assertStatus(422)->assertJsonValidationErrors('years');
-        $this->postJson(self::PORTAL.'/billing/renew', ['years' => 1, 'dossiers_count' => 1], $h)->assertStatus(422)->assertJsonValidationErrors('workstations_count');
-        $this->postJson(self::PORTAL.'/billing/renew', ['years' => 1, 'workstations_count' => 1, 'dossiers_count' => 0], $h)->assertStatus(422)->assertJsonValidationErrors('dossiers_count');
+        $this->postJson(self::PORTAL.'/billing/renew', ['years' => 0], $h)->assertStatus(422)->assertJsonValidationErrors('years');
+        // Postes / Dossiers are no longer asked from the customer: a request with years only is valid.
+        $this->postJson(self::PORTAL.'/billing/renew', ['years' => 1], $h)->assertCreated()->assertJsonMissingPath('data.workstations_count');
         $this->postJson(self::PORTAL.'/billing/renew', [], $h)->assertStatus(422);
     }
 
@@ -229,7 +229,7 @@ class BillingTest extends TestCase
     {
         [$prospect, , $h] = $this->customerWith($this->erp);
         $this->maintenance($prospect, '2025-01-10 00:00:00', '2025-12-31 23:59:59', 'expired');
-        $id = $this->quotedRenewal($h, 72000, ['years' => 2, 'workstations_count' => 3, 'dossiers_count' => 2]);
+        $id = $this->quotedRenewal($h, 72000, ['years' => 2]);
 
         $this->postJson(self::API.'/billing/renewal-requests/'.$id.'/mark-paid', ['paid_at' => '2026-11-16'], ['X-Employee-Name' => 'Samir'])->assertOk()
             ->assertJsonPath('data.maintenance.status', 'active')

@@ -15,6 +15,7 @@ class IndexInterventionRequest extends ApiFormRequest
             'assigned_employee' => ['sometimes', 'string', 'max:100'],
             'prospect_id' => ['sometimes', 'integer'],
             'open' => ['sometimes', 'boolean'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
         ];
     }
 }

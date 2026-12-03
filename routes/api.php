@@ -10,11 +10,14 @@ use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\EmployeeSessionController;
 use App\Http\Controllers\Api\V1\FollowUpController;
+use App\Http\Controllers\Api\V1\InterventionDetailController;
 use App\Http\Controllers\Api\V1\InterventionStaffController;
 use App\Http\Controllers\Api\V1\LossReasonController;
 use App\Http\Controllers\Api\V1\MessageTemplateAuditController;
+use App\Http\Controllers\Api\V1\NewsPostController;
 use App\Http\Controllers\Api\V1\PackController;
 use App\Http\Controllers\Api\V1\PortalRequestStaffController;
+use App\Http\Controllers\Api\V1\ProductConfiguratorController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ProductReleaseController;
 use App\Http\Controllers\Api\V1\ProspectActivityController;
@@ -77,6 +80,9 @@ Route::prefix('v1')
         // Configuration
         Route::post('products/upload-demo', [ProductController::class, 'uploadDemo'])->name('products.upload-demo');
         Route::post('products/upload-image', [ProductController::class, 'uploadImage'])->name('products.upload-image');
+        Route::get('products/{product}/configurator', [ProductConfiguratorController::class, 'show'])->name('products.configurator.show');
+        Route::put('products/{product}/configurator', [ProductConfiguratorController::class, 'update'])->name('products.configurator.update');
+        Route::post('products/{product}/configurator/validate', [ProductConfiguratorController::class, 'validateConfiguration'])->name('products.configurator.validate');
         Route::apiResource('products', ProductController::class);
         Route::apiResource('packs', PackController::class);
 
@@ -92,6 +98,8 @@ Route::prefix('v1')
         // Customers (converted prospects), conversion and trials
         Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::get('customers/{prospect}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::post('customers/{prospect}/quotas', [CustomerController::class, 'addQuota'])->name('customers.quotas.store');
+        Route::get('customers/{prospect}/timeline', [CustomerController::class, 'timeline'])->name('customers.timeline');
         Route::post('prospects/{prospect}/convert', [CustomerController::class, 'convert'])->name('prospects.convert');
         Route::get('prospects/{prospect}/trials', [TrialController::class, 'index'])->name('prospects.trials.index');
         Route::post('prospects/{prospect}/trials', [TrialController::class, 'store'])->name('prospects.trials.store');
@@ -117,6 +125,8 @@ Route::prefix('v1')
         Route::patch('portal-requests/{portalRequest}', [PortalRequestStaffController::class, 'update'])->name('portal-requests.update');
 
         // After-sales interventions
+        Route::get('intervention-details', [InterventionDetailController::class, 'index'])->name('intervention-details.index');
+        Route::post('intervention-details', [InterventionDetailController::class, 'store'])->name('intervention-details.store');
         Route::get('interventions', [InterventionStaffController::class, 'index'])->name('interventions.index');
         Route::post('interventions', [InterventionStaffController::class, 'store'])->name('interventions.store');
         Route::get('interventions/{intervention}', [InterventionStaffController::class, 'show'])->name('interventions.show');
@@ -140,6 +150,15 @@ Route::prefix('v1')
         Route::delete('product-releases/{release}/installer', [ProductReleaseController::class, 'removeInstaller'])->name('product-releases.installer.destroy');
         Route::get('product-releases/{release}/download', [ProductReleaseController::class, 'download'])->name('product-releases.download');
 
+        // Website news / announcements (published to the public website through /api/public/v1/news)
+        Route::get('news', [NewsPostController::class, 'index'])->name('news.index');
+        Route::post('news', [NewsPostController::class, 'store'])->name('news.store');
+        Route::get('news/{newsPost}', [NewsPostController::class, 'show'])->name('news.show');
+        Route::match(['put', 'patch'], 'news/{newsPost}', [NewsPostController::class, 'update'])->name('news.update');
+        Route::delete('news/{newsPost}', [NewsPostController::class, 'destroy'])->name('news.destroy');
+        Route::post('news/{newsPost}/image', [NewsPostController::class, 'uploadImage'])->name('news.image.store');
+        Route::delete('news/{newsPost}/image', [NewsPostController::class, 'removeImage'])->name('news.image.destroy');
+
         // Billing (cash only): maintenance status, pending renewals, invoices and scanned receipts
         Route::prefix('billing')->name('billing.')->group(function () {
             Route::get('subscriptions', [BillingStaffController::class, 'subscriptions'])->name('subscriptions');
@@ -160,7 +179,7 @@ Route::prefix('v1')
         Route::get('settings/help', [SettingsHelpController::class, 'index'])->name('settings.help.index');
         Route::get('settings/help/{section}', [SettingsHelpController::class, 'show'])->name('settings.help.show');
         Route::put('settings/scheduling', [SchedulingSettingsController::class, 'update'])->name('settings.scheduling.update');
-        Route::prefix('config/{entity}')->where(['entity' => 'appointment-types|holidays|intervention-types|intervention-statuses|intervention-transitions|intervention-priorities|message-templates|product-resources'])
+        Route::prefix('config/{entity}')->where(['entity' => 'appointment-types|holidays|intervention-types|intervention-details|intervention-statuses|intervention-transitions|intervention-priorities|message-templates|product-resources'])
             ->name('config.')->group(function () {
                 Route::get('/', [ConfigEntityController::class, 'index'])->name('index');
                 Route::post('/', [ConfigEntityController::class, 'store'])->name('store');

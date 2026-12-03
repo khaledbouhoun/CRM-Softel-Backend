@@ -56,7 +56,7 @@ class PackSelectionTest extends TestCase
     {
         $prospect = Prospect::factory()->inStage($this->demoStage)->create();
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => [$this->basic->id, $this->ultra->id]])
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$this->basic->id, $this->ultra->id]])
             ->assertStatus(422)->assertJsonValidationErrors('product_ids');
     }
 

@@ -20,12 +20,16 @@ use App\Models\PortalAccount;
 use App\Services\AttachmentResponder;
 use App\Services\BillingService;
 use App\Services\InterventionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Interventions the signed-in customer's company raised itself (source = customer). */
+/**
+ * The customer's interventions: requests it raised itself, plus employee interventions published to it
+ * (directly or as one of the linked customers). Customer actions on employee ones need allow_customer_chat.
+ */
 class PortalInterventionController extends Controller
 {
     private const WITH = ['type', 'status', 'product', 'messages.status', 'messages.fromStatus', 'messages.account', 'messages.attachments', 'attachments'];
@@ -39,8 +43,20 @@ class PortalInterventionController extends Controller
 
     private function own(Request $request, int $id): Intervention
     {
-        return Intervention::query()->with(self::WITH)->where('source', 'customer')
-            ->where('prospect_id', $this->account($request)->prospect_id ?? 0)->findOrFail($id);
+        return $this->visible($request)->with(self::WITH)->findOrFail($id);
+    }
+
+    /** (customer AND own) OR (employee AND published AND (direct OR linked customer)). */
+    private function visible(Request $request): Builder
+    {
+        $prospectId = (int) ($this->account($request)->prospect_id ?? 0);
+
+        return Intervention::query()->where(function ($q) use ($prospectId) {
+            $q->where(fn ($c) => $c->where('source', 'customer')->where('prospect_id', $prospectId))
+                ->orWhere(fn ($e) => $e->where('source', 'employee')->where('is_published', true)
+                    ->where(fn ($w) => $w->where('prospect_id', $prospectId)
+                        ->orWhereHas('customers', fn ($c) => $c->where('prospects.id', $prospectId))));
+        });
     }
 
     public function options(): JsonResponse
@@ -53,8 +69,7 @@ class PortalInterventionController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $items = Intervention::query()->with(['type', 'status', 'product'])->where('source', 'customer')
-            ->where('prospect_id', $this->account($request)->prospect_id ?? 0)->latest('id')->get();
+        $items = $this->visible($request)->with(['type', 'status', 'product'])->latest('id')->get();
 
         return ApiResponse::success($items->map(fn ($i) => PortalPresenter::intervention($i))->all(), 'Requests retrieved successfully.', 200, ['total' => $items->count()]);
     }
@@ -74,6 +89,7 @@ class PortalInterventionController extends Controller
     public function message(PortalMessageRequest $request, int $id): JsonResponse
     {
         $intervention = $this->own($request, $id);
+        $this->interventions->assertCustomerChat($intervention);
         $this->interventions->addMessage($intervention, 'customer', $this->account($request)->name, 'customer', (string) $request->validated('body'), array_filter([$request->file('file')]), $this->account($request)->id);
 
         return ApiResponse::success(PortalPresenter::intervention($this->own($request, $id), true), 'Message sent.');
@@ -83,6 +99,7 @@ class PortalInterventionController extends Controller
     public function transition(PortalTransitionRequest $request, int $id): JsonResponse
     {
         $intervention = $this->own($request, $id);
+        $this->interventions->assertCustomerChat($intervention);
         $this->interventions->transition($intervention, (int) $request->validated('status_id'), 'customer', $this->account($request)->name, $request->validated('message'), $this->account($request)->id);
 
         return ApiResponse::success(PortalPresenter::intervention($this->own($request, $id), true), 'Request updated.');
@@ -91,6 +108,7 @@ class PortalInterventionController extends Controller
     public function attach(PortalAttachmentRequest $request, int $id): JsonResponse
     {
         $intervention = $this->own($request, $id);
+        $this->interventions->assertCustomerChat($intervention);
         $this->interventions->assertAcceptsReplies($intervention, 'customer');
         $account = $this->account($request);
 
@@ -145,6 +163,9 @@ class PortalInterventionController extends Controller
     public function allowedTransitions(Request $request, int $id): JsonResponse
     {
         $intervention = $this->own($request, $id);
+        if (! $this->interventions->customerCanChat($intervention)) {
+            return ApiResponse::success([], 'Transitions retrieved successfully.');
+        }
         $ids = InterventionStatusTransition::query()->where('is_active', true)->where('customer_allowed', true)
             ->where('from_status_id', $intervention->intervention_status_id)->pluck('to_status_id');
         $items = InterventionStatus::query()->whereIn('id', $ids)->where('is_active', true)->get()

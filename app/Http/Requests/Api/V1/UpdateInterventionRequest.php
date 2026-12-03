@@ -11,6 +11,12 @@ class UpdateInterventionRequest extends ApiFormRequest
             'assigned_employee' => ['sometimes', 'nullable', 'string', 'max:100'],
             'scheduled_at' => ['sometimes', 'nullable', 'date'],
             'title' => ['sometimes', 'string', 'max:200'],
+            'is_published' => ['sometimes', 'boolean'],
+            'allow_customer_chat' => ['sometimes', 'boolean'],
+            'customer_resolution' => ['sometimes', 'nullable', 'string', 'max:10000'],
+            'consultation_note' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'detail_ids' => ['sometimes', 'array', 'max:20'],
+            'detail_ids.*' => ['integer', 'distinct', 'exists:intervention_details,id'],
         ];
     }
 }

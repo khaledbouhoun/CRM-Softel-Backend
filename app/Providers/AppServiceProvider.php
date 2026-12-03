@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
         Event::subscribe(SchedulerLogSubscriber::class);
 
         // Numeric ids only: /prospects/abc is a 404, not a database error.
-        foreach (['prospect', 'followUp', 'product', 'salesStage', 'lossReason', 'appointment', 'series', 'trial', 'intervention', 'portalRequest'] as $parameter) {
+        foreach (['prospect', 'followUp', 'product', 'salesStage', 'lossReason', 'appointment', 'series', 'trial', 'intervention', 'portalRequest', 'newsPost'] as $parameter) {
             Route::pattern($parameter, '[0-9]+');
         }
     }

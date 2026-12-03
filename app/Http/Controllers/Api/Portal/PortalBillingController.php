@@ -64,8 +64,6 @@ class PortalBillingController extends Controller
         $renewal = $this->billing->requestRenewal(
             $request->attributes->get('portal_account'),
             (int) $request->validated('years'),
-            (int) $request->validated('workstations_count'),
-            (int) $request->validated('dossiers_count'),
             $request->validated('notes'),
         );
 
