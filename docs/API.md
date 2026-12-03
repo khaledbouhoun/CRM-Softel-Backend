@@ -10,6 +10,11 @@ is listed here. If behaviour and this document disagree, it is a bug.
   addresses (`CRM_ALLOWED_NETWORKS`); other addresses get `403 NETWORK_NOT_ALLOWED`.
 - Encoding: UTF-8 JSON. Unicode is not escaped (`"Gagné"`, not `"Gagné"`).
 
+> **Authentication:** every endpoint below except `GET /health` requires
+> `Authorization: Bearer <token>`. Sign-in, employees, roles, the `owner`
+> filter and the new error codes are documented in
+> [AUTH_AND_ACCESS.md](AUTH_AND_ACCESS.md). The `X-Employee-Name` header is ignored.
+
 ## Contents
 
 1. [Conventions](#1-conventions)
@@ -114,6 +119,8 @@ A field sent as `null` is set to `null` (when nullable). Omit a field to keep it
 
 | HTTP | `error_code` | When |
 |---|---|---|
+| 401 | `UNAUTHENTICATED` | Missing, expired or revoked token (see [AUTH_AND_ACCESS.md](AUTH_AND_ACCESS.md#7-error-codes) for all sign-in errors). |
+| 403 | `FORBIDDEN` / `ACCOUNT_DISABLED` | Missing permission or another employee's record / deactivated account. |
 | 403 | `NETWORK_NOT_ALLOWED` | Client IP is not in `CRM_ALLOWED_NETWORKS`. |
 | 404 | `NOT_FOUND` | Unknown URL, or record id does not exist (message names the model, e.g. `"Prospect not found."`). Soft-deleted prospects are not found. |
 | 405 | `METHOD_NOT_ALLOWED` | Wrong HTTP method for the URL. |

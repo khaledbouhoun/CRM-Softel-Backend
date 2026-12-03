@@ -186,6 +186,10 @@ runs the next night; run `php artisan billing:sync-subscriptions` by hand if nee
 
 ## 8. Flutter client configuration
 
+Employees now sign in (e-mail + password or Google). Before installing the
+new app version, run the migrations and create the first administrator — see
+[AUTH_AND_ACCESS.md §11](AUTH_AND_ACCESS.md#11-deployment-and-migration-notes).
+
 The Flutter app only needs the base URL, e.g. `http://192.168.1.10:8000/api/v1`.
 Make it configurable in the app settings (not hard-coded) so a server change
 does not require a new build. Call `GET /health` to test the address.
