@@ -16,6 +16,15 @@ class GestComConfiguratorSeeder extends Seeder
     {
         $this->removeLegacyAddonProducts();
 
+        // Paye stays a standalone product (sold alone) and is linked as GestCom's "paye" add-on.
+        $paye = Product::query()->firstOrCreate(
+            ['slug' => 'paye'],
+            ['name' => 'Paye', 'description' => 'Payroll software (standalone or as a GestCom add-on).', 'is_active' => true],
+        );
+        if (! $paye->is_active) {
+            $paye->update(['is_active' => true]);
+        }
+
         $product = Product::query()->firstOrCreate(
             ['name' => 'GestCom'], // internal (staff) name
             ['slug' => 'gestcom', 'description' => 'Commerce management software (purchases, sales, treasury, stock).', 'is_active' => true],
@@ -26,13 +35,13 @@ class GestComConfiguratorSeeder extends Seeder
             $product->update(['title_i18n' => ['en' => 'Commercial Solutions', 'fr' => 'Solutions Commerciales', 'ar' => 'الحلول التجارية']]);
         }
 
-        app(ProductConfiguratorSchemaService::class)->sync($product, self::schema());
+        app(ProductConfiguratorSchemaService::class)->sync($product, self::schema($paye->id));
     }
 
     /** Standalone add-on rows from earlier iterations; GestCom's modules/extensions replace them. */
     private function removeLegacyAddonProducts(): void
     {
-        $legacy = ['gestcom-stock-high', 'gestcom-tresorerie-high', 'gestcom-production-kit', 'gestcom-production-en', 'paye'];
+        $legacy = ['gestcom-stock-high', 'gestcom-tresorerie-high', 'gestcom-production-kit', 'gestcom-production-en'];
 
         Product::query()->whereIn('slug', $legacy)->get()
             ->reject(fn (Product $p) => $p->isInUse()) // never delete a product linked to a prospect
@@ -40,7 +49,7 @@ class GestComConfiguratorSeeder extends Seeder
     }
 
     /** @return array{modules: list<array<string, mixed>>, plans: list<array<string, mixed>>} */
-    public static function schema(): array
+    public static function schema(?int $payeProductId = null): array
     {
         $levels = ['low', 'standard', 'high'];
         $ab = ['A', 'B'];
@@ -54,7 +63,7 @@ class GestComConfiguratorSeeder extends Seeder
             $core('vente', 'Vente', 'المبيعات'),
             $core('tresorerie', 'Trésorerie', 'الخزينة'),
             $core('stock', 'Stock', 'المخزون'),
-            ['code' => 'paye', 'name' => 'Paye', 'name_i18n' => ['en' => 'Payroll', 'fr' => 'Paye', 'ar' => 'الأجور'], 'is_addon' => true],
+            ['code' => 'paye', 'name' => 'Paye', 'name_i18n' => ['en' => 'Payroll', 'fr' => 'Paye', 'ar' => 'الأجور'], 'is_addon' => true, 'linked_product_id' => $payeProductId],
             ['code' => 'production_kit', 'name' => 'Production KIT', 'name_i18n' => ['en' => 'Production KIT', 'fr' => 'Production KIT', 'ar' => 'الإنتاج KIT'], 'is_addon' => true, 'exclusive_group' => 'production'],
             ['code' => 'production_en', 'name' => 'Production EN', 'name_i18n' => ['en' => 'Production EN', 'fr' => 'Production EN', 'ar' => 'الإنتاج EN'], 'is_addon' => true, 'exclusive_group' => 'production'],
             ['code' => 'importation', 'name' => 'Importation', 'name_i18n' => ['en' => 'Import', 'fr' => 'Importation', 'ar' => 'الاستيراد'], 'is_addon' => true, 'supported_variants' => $ab, 'inherit_plan_variant' => true],

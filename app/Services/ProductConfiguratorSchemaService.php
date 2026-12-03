@@ -35,6 +35,8 @@ class ProductConfiguratorSchemaService
                         'supported_variants' => $this->listOrNull($m['supported_variants'] ?? null),
                         'exclusive_group' => $m['exclusive_group'] ?? null,
                         'inherit_plan_variant' => (bool) ($m['inherit_plan_variant'] ?? false),
+                        // A product cannot be its own add-on.
+                        'linked_product_id' => ! empty($m['linked_product_id']) && (int) $m['linked_product_id'] !== $product->id ? (int) $m['linked_product_id'] : null,
                         'sort_order' => $m['sort_order'] ?? $i,
                     ],
                 );

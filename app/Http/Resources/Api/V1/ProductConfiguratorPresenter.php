@@ -17,7 +17,7 @@ final class ProductConfiguratorPresenter
      */
     public static function schema(Product $product, bool $activeOnly = false): array
     {
-        $product->loadMissing(['plans.rules.module', 'modules']);
+        $product->loadMissing(['plans.rules.module', 'modules.linkedProduct']);
 
         $plans = $product->plans->when($activeOnly, fn ($c) => $c->where('is_active', true))->values();
 
@@ -35,6 +35,10 @@ final class ProductConfiguratorPresenter
             'id' => $m->id, 'code' => $m->code, 'name' => $m->name, 'name_i18n' => self::names($m->name_i18n, $m->name),
             'is_addon' => $m->is_addon, 'supported_levels' => $m->supported_levels ?? [], 'supported_variants' => $m->supported_variants,
             'exclusive_group' => $m->exclusive_group, 'inherit_plan_variant' => $m->inherit_plan_variant, 'sort_order' => $m->sort_order,
+            'linked_product_id' => $m->linked_product_id,
+            'linked_product' => $m->linked_product_id && $m->linkedProduct
+                ? ['id' => $m->linkedProduct->id, 'name' => $m->linkedProduct->name, 'slug' => $m->linkedProduct->slug, 'is_active' => (bool) $m->linkedProduct->is_active]
+                : null,
         ];
     }
 

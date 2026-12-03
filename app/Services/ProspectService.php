@@ -51,9 +51,10 @@ class ProspectService
      * Updates profile fields; when product_ids is present the product list is
      * replaced (missing ids are detached, new ones attached, no duplicates).
      */
-    public function update(Prospect $prospect, array $data): Prospect
+    public function update(Prospect $prospect, array $data, ?string $by = null): Prospect
     {
-        return DB::transaction(function () use ($prospect, $data) {
+        return DB::transaction(function () use ($prospect, $data, $by) {
+            $changes = null;
             $prospect->fill(Arr::only($data, self::PROFILE_FIELDS));
             $this->normaliseSource($prospect);
 
@@ -76,6 +77,14 @@ class ProspectService
             if (! empty($data['product_configurations'])) {
                 app(ProductConfigurationService::class)->applyTo($prospect, $data['product_configurations']);
                 $prospect->touch();
+            }
+
+            if ($prospect->isCustomer() && (! empty($data['product_configurations']) || array_filter($changes ?? []))) {
+                app(CustomerEventRecorder::class)->record($prospect->id, 'product_config', 'product_updated', 'Products / options updated', null, array_filter([
+                    'attached' => array_values($changes['attached'] ?? []) ?: null,
+                    'detached' => array_values($changes['detached'] ?? []) ?: null,
+                    'configured_product_ids' => array_values(array_map(fn ($c) => (int) $c['product_id'], $data['product_configurations'] ?? [])) ?: null,
+                ]), $by);
             }
 
             $prospect->save();

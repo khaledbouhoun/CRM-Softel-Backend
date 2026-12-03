@@ -122,7 +122,7 @@ final class PortalPresenter
             'id' => $i->id, 'reference' => $i->reference, 'source' => $i->source, 'title' => $i->title,
             'type' => ['code' => $i->type->code, 'name' => $i->type->name, 'color' => $i->type->color],
             'status' => ['label' => $i->status->customer_label, 'color' => $i->status->color, 'awaits_customer' => $i->status->awaits_customer, 'is_closed' => $i->status->is_closed],
-            'can_reply' => ! $i->status->is_closed,
+            'can_reply' => ! $i->status->is_closed && ($i->source !== 'employee' || ($i->is_published && $i->allow_customer_chat)),
             'product' => $i->product ? ['id' => $i->product->id, 'name' => $i->product->name] : null,
             'created_at' => self::iso($i->created_at), 'updated_at' => self::iso($i->updated_at),
             'resolution' => $i->customer_resolution,

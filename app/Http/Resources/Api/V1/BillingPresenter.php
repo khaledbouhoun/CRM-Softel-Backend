@@ -58,8 +58,6 @@ final class BillingPresenter
             'id' => $r->id,
             'reference' => $r->reference,
             'years' => $r->years,
-            'workstations_count' => $r->workstations_count,
-            'dossiers_count' => $r->dossiers_count,
             'notes' => $r->notes,
             'amount_dzd' => $r->amount_dzd,
             'status' => $r->status,
@@ -97,6 +95,8 @@ final class BillingPresenter
         return [
             'id' => $p->id, 'name' => $p->name, 'contact_person' => $p->contact_person, 'phone' => $p->phone, 'email' => $p->email,
             'city' => $p->city, 'converted_at' => self::iso($p->converted_at),
+            // The customer's true quotas (staff-managed), shown when pricing a renewal.
+            'workstations_count' => (int) $p->workstations_count, 'dossiers_count' => (int) $p->dossiers_count,
         ];
     }
 }

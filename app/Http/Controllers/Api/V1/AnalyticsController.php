@@ -17,6 +17,7 @@ class AnalyticsController extends Controller
                 (string) $request->validated('range', 'month'),
                 $request->validated('from'),
                 $request->validated('to'),
+                $request->validated('intervention_type_id') !== null ? (int) $request->validated('intervention_type_id') : null,
             ),
             'Analytics retrieved successfully.',
         );

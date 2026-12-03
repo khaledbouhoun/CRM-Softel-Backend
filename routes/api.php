@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\CustomerController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\EmployeeSessionController;
 use App\Http\Controllers\Api\V1\FollowUpController;
+use App\Http\Controllers\Api\V1\InterventionDetailController;
 use App\Http\Controllers\Api\V1\InterventionStaffController;
 use App\Http\Controllers\Api\V1\LossReasonController;
 use App\Http\Controllers\Api\V1\MessageTemplateAuditController;
@@ -97,6 +98,8 @@ Route::prefix('v1')
         // Customers (converted prospects), conversion and trials
         Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
         Route::get('customers/{prospect}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::post('customers/{prospect}/quotas', [CustomerController::class, 'addQuota'])->name('customers.quotas.store');
+        Route::get('customers/{prospect}/timeline', [CustomerController::class, 'timeline'])->name('customers.timeline');
         Route::post('prospects/{prospect}/convert', [CustomerController::class, 'convert'])->name('prospects.convert');
         Route::get('prospects/{prospect}/trials', [TrialController::class, 'index'])->name('prospects.trials.index');
         Route::post('prospects/{prospect}/trials', [TrialController::class, 'store'])->name('prospects.trials.store');
@@ -122,6 +125,8 @@ Route::prefix('v1')
         Route::patch('portal-requests/{portalRequest}', [PortalRequestStaffController::class, 'update'])->name('portal-requests.update');
 
         // After-sales interventions
+        Route::get('intervention-details', [InterventionDetailController::class, 'index'])->name('intervention-details.index');
+        Route::post('intervention-details', [InterventionDetailController::class, 'store'])->name('intervention-details.store');
         Route::get('interventions', [InterventionStaffController::class, 'index'])->name('interventions.index');
         Route::post('interventions', [InterventionStaffController::class, 'store'])->name('interventions.store');
         Route::get('interventions/{intervention}', [InterventionStaffController::class, 'show'])->name('interventions.show');
@@ -174,7 +179,7 @@ Route::prefix('v1')
         Route::get('settings/help', [SettingsHelpController::class, 'index'])->name('settings.help.index');
         Route::get('settings/help/{section}', [SettingsHelpController::class, 'show'])->name('settings.help.show');
         Route::put('settings/scheduling', [SchedulingSettingsController::class, 'update'])->name('settings.scheduling.update');
-        Route::prefix('config/{entity}')->where(['entity' => 'appointment-types|holidays|intervention-types|intervention-statuses|intervention-transitions|intervention-priorities|message-templates|product-resources'])
+        Route::prefix('config/{entity}')->where(['entity' => 'appointment-types|holidays|intervention-types|intervention-details|intervention-statuses|intervention-transitions|intervention-priorities|message-templates|product-resources'])
             ->name('config.')->group(function () {
                 Route::get('/', [ConfigEntityController::class, 'index'])->name('index');
                 Route::post('/', [ConfigEntityController::class, 'store'])->name('store');

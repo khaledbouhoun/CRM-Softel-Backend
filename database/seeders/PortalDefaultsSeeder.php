@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AppointmentType;
 use App\Models\Holiday;
+use App\Models\InterventionDetail;
 use App\Models\InterventionPriority;
 use App\Models\InterventionStatus;
 use App\Models\InterventionStatusTransition;
@@ -33,13 +34,16 @@ class PortalDefaultsSeeder extends Seeder
             ]);
         }
 
-        foreach ([
-            ['bug', 'Bug', 'customer', '#DC2626'], ['question', 'Question', 'customer', '#0EA5E9'],
-            ['remark', 'Remark / suggestion', 'customer', '#8B5CF6'], ['fix', 'Fix', 'employee', '#16A34A'],
+        foreach (InterventionType::DEFAULTS as $i => [$code, $name, $source, $color, $description]) {
+            InterventionType::updateOrCreate(['code' => $code], [
+                'name' => $name, 'description' => $description, 'source' => $source, 'color' => $color, 'sort_order' => $i + 1, 'is_active' => true,
+            ]);
+        }
+        // Legacy types stay (history) but are no longer offered.
+        InterventionType::query()->whereIn('code', InterventionType::LEGACY_CODES)->update(['is_active' => false]);
 
-            ['service', 'Service intervention', 'both', '#64748B'],
-        ] as $i => [$code, $name, $source, $color]) {
-            InterventionType::updateOrCreate(['code' => $code], ['name' => $name, 'source' => $source, 'color' => $color, 'sort_order' => $i + 1]);
+        foreach (InterventionDetail::DEFAULTS as $i => $name) {
+            InterventionDetail::query()->firstOrCreate(['name' => $name, 'intervention_type_id' => null], ['is_active' => true, 'sort_order' => $i + 1]);
         }
 
         foreach ([

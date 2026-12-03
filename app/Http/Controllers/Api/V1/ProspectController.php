@@ -49,7 +49,7 @@ class ProspectController extends Controller
 
     public function update(UpdateProspectRequest $request, Prospect $prospect): JsonResponse
     {
-        $this->prospects->update($prospect, $request->validated());
+        $this->prospects->update($prospect, $request->validated(), $this->actor($request));
 
         return ApiResponse::success(
             new ProspectResource($this->repository->findForDisplay($prospect->id)),

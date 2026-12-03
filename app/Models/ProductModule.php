@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class ProductModule extends Model
 {
     protected $fillable = [
-        'product_id', 'code', 'name', 'name_i18n', 'is_addon', 'supported_levels', 'supported_variants',
+        'product_id', 'linked_product_id', 'code', 'name', 'name_i18n', 'is_addon', 'supported_levels', 'supported_variants',
         'exclusive_group', 'inherit_plan_variant', 'sort_order',
     ];
 
@@ -29,6 +29,12 @@ class ProductModule extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** Standalone product this module/add-on stands for (e.g. Paye inside GestCom). */
+    public function linkedProduct(): BelongsTo
+    {
+        return $this->belongsTo(Product::class, 'linked_product_id');
     }
 
     public function rules(): HasMany

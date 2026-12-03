@@ -265,10 +265,10 @@ class ProductConfiguratorTest extends TestCase
     {
         $prospect = Prospect::factory()->inStage($this->demoStage)->create();
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => [$this->gestcom->id]])
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$this->gestcom->id]])
             ->assertStatus(422)->assertJsonValidationErrors('product_configurations.'.$this->gestcom->id);
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", [
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 
             'product_ids' => [$this->gestcom->id],
             'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'standard', 'variants' => ['B'], 'modules' => [['code' => 'tresorerie']]]]],
         ])->assertOk();
@@ -281,7 +281,7 @@ class ProductConfiguratorTest extends TestCase
     public function test_staff_can_reconfigure_a_converted_customer_at_any_time(): void
     {
         $prospect = Prospect::factory()->inStage($this->demoStage)->create();
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", [
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 
             'product_ids' => [$this->gestcom->id],
             'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'basic']]],
         ])->assertOk();
@@ -303,7 +303,7 @@ class ProductConfiguratorTest extends TestCase
     {
         $plain = Product::factory()->create();
         $prospect = Prospect::factory()->inStage($this->demoStage)->create();
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => [$plain->id]])->assertOk();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$plain->id]])->assertOk();
 
         $this->putJson(self::API."/prospects/{$prospect->id}", ['product_ids' => [$plain->id, $this->gestcom->id]])->assertOk();
 
@@ -315,7 +315,11 @@ class ProductConfiguratorTest extends TestCase
         $this->assertSame('GestCom', $this->gestcom->name);
         $this->assertSame('Commercial Solutions', $this->gestcom->title_i18n['en']);
         $this->assertSame('Solutions Commerciales', $this->gestcom->title_i18n['fr']);
-        $this->assertSame(0, Product::query()->whereIn('slug', ['gestcom-stock-high', 'gestcom-tresorerie-high', 'gestcom-production-kit', 'gestcom-production-en', 'paye'])->count());
+        $this->assertSame(0, Product::query()->whereIn('slug', ['gestcom-stock-high', 'gestcom-tresorerie-high', 'gestcom-production-kit', 'gestcom-production-en'])->count());
+        // Paye is kept as a standalone product and linked as GestCom's add-on.
+        $paye = Product::query()->where('slug', 'paye')->firstOrFail();
+        $this->assertTrue((bool) $paye->is_active);
+        $this->assertSame($paye->id, \App\Models\ProductModule::query()->where('code', 'paye')->value('linked_product_id'));
 
         $this->getJson('/api/public/v1/products/gestcom')->assertOk()->assertJsonPath('data.title.en', 'Commercial Solutions');
     }
@@ -325,7 +329,7 @@ class ProductConfiguratorTest extends TestCase
         $plain = Product::factory()->create();
         $prospect = Prospect::factory()->inStage($this->demoStage)->create();
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['product_ids' => [$plain->id]])->assertOk();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$plain->id]])->assertOk();
     }
 
     // ---- Public + portal

@@ -17,14 +17,18 @@ use Illuminate\Validation\ValidationException;
  */
 class ProspectConversionService
 {
-    public function __construct(private readonly StageTransitionService $transitions, private readonly BillingService $billing) {}
+    public function __construct(
+        private readonly StageTransitionService $transitions,
+        private readonly BillingService $billing,
+        private readonly CustomerEventRecorder $events,
+    ) {}
 
     /**
      * @param  list<int>  $purchasedProductIds  products bought (must be linked or active)
      */
-    public function convert(Prospect $prospect, array $purchasedProductIds, ?string $note, ?string $by, ?int $wonStageId = null, array $configurations = []): Prospect
+    public function convert(Prospect $prospect, array $purchasedProductIds, ?string $note, ?string $by, ?int $wonStageId = null, array $configurations = [], int $workstations = 1, int $dossiers = 1): Prospect
     {
-        return DB::transaction(function () use ($prospect, $purchasedProductIds, $note, $by, $wonStageId, $configurations) {
+        return DB::transaction(function () use ($prospect, $purchasedProductIds, $note, $by, $wonStageId, $configurations, $workstations, $dossiers) {
             $locked = Prospect::query()->lockForUpdate()->findOrFail($prospect->id);
 
             if ($locked->converted_at !== null) {
@@ -50,7 +54,15 @@ class ProspectConversionService
 
             $this->moveToWonStage($locked, $wonStageId);
 
-            $locked->forceFill(['converted_at' => now(), 'converted_by' => $by, 'conversion_note' => $note])->save();
+            $locked->forceFill([
+                'converted_at' => now(), 'converted_by' => $by, 'conversion_note' => $note,
+                'workstations_count' => $workstations, 'dossiers_count' => $dossiers,
+            ])->save();
+
+            $this->events->record($locked->id, 'conversion', 'converted', 'Converted to customer', $note,
+                ['product_ids' => $purchasedProductIds, 'workstations_count' => $workstations, 'dossiers_count' => $dossiers], $by);
+            $this->events->record($locked->id, 'quota_change', 'quota_initialized', 'Initial Postes / Dossiers', null,
+                ['workstations_count' => $workstations, 'dossiers_count' => $dossiers], $by);
 
             // The license comes with free maintenance up to a December 31st (see BillingService::calculateFirstFreeExpiry).
             $this->billing->startFreeMaintenance($locked, now());

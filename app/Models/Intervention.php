@@ -16,6 +16,7 @@ class Intervention extends Model
     {
         return [
             'is_published' => 'boolean',
+            'allow_customer_chat' => 'boolean',
             'published_at' => LocalDateTime::class,
             'scheduled_at' => LocalDateTime::class,
             'closed_at' => LocalDateTime::class,
@@ -61,6 +62,12 @@ class Intervention extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(InterventionMessage::class)->orderBy('id');
+    }
+
+    /** Reusable consultation topics tagged on this intervention (counted in analytics). */
+    public function details(): BelongsToMany
+    {
+        return $this->belongsToMany(InterventionDetail::class, 'intervention_intervention_detail')->orderBy('intervention_details.name');
     }
 
     public function isClosed(): bool

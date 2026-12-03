@@ -18,6 +18,9 @@ class ConvertCustomerRequest extends ApiFormRequest
             'product_configurations.*.configuration' => ['required', 'array'],
             'note' => ['nullable', 'string', 'max:5000'],
             'won_stage_id' => ['nullable', 'integer', 'exists:sales_stages,id'],
+            // Client quotas: Postes (PCs) and Dossiers (databases), only ever set by staff.
+            'workstations_count' => ['required', 'integer', 'min:1', 'max:9999'],
+            'dossiers_count' => ['required', 'integer', 'min:1', 'max:9999'],
         ];
     }
 }

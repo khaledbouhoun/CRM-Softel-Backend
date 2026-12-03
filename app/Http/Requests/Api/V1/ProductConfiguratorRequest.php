@@ -27,6 +27,7 @@ class ProductConfiguratorRequest extends ApiFormRequest
             'modules.*.supported_variants.*' => ['string', 'max:10'],
             'modules.*.exclusive_group' => ['sometimes', 'nullable', 'string', 'max:50', 'regex:/^[a-z][a-z0-9_]*$/'],
             'modules.*.inherit_plan_variant' => ['sometimes', 'boolean'],
+            'modules.*.linked_product_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id'],
             'modules.*.sort_order' => ['sometimes', 'integer', 'min:0', 'max:100000'],
 
             'plans' => ['required', 'array', 'max:50'],

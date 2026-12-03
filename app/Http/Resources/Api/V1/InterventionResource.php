@@ -29,8 +29,13 @@ class InterventionResource extends ApiResource
             'customers' => $this->whenLoaded('customers', fn () => $this->customers->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->all()),
             'assigned_employee' => $this->assigned_employee,
             'is_published' => $this->is_published,
+            'allow_customer_chat' => (bool) $this->allow_customer_chat,
+            // Customers can answer: open, and (employee work) published with client chat enabled.
+            'customer_can_reply' => ! $this->status?->is_closed && ($this->source !== 'employee' || ($this->is_published && $this->allow_customer_chat)),
             'published_at' => $this->iso($this->published_at),
             'customer_resolution' => $this->customer_resolution,
+            'consultation_note' => $this->consultation_note,
+            'details' => $this->whenLoaded('details', fn () => $this->details->map(fn ($d) => ['id' => $d->id, 'name' => $d->name, 'intervention_type_id' => $d->intervention_type_id])->values()->all()),
             'scheduled_at' => $this->iso($this->scheduled_at),
             'closed_at' => $this->iso($this->closed_at),
             'is_closed' => (bool) $this->status?->is_closed,

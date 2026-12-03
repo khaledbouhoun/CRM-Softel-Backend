@@ -32,7 +32,7 @@ class AnalyticsService
     private const TOP_LIMIT = 8;
 
     /** @return array<string, mixed> */
-    public function report(string $range = 'month', ?string $from = null, ?string $to = null): array
+    public function report(string $range = 'month', ?string $from = null, ?string $to = null, ?int $interventionTypeId = null): array
     {
         [$start, $end] = $this->period($range, $from, $to);
 
@@ -42,7 +42,7 @@ class AnalyticsService
             'to' => $end?->toDateString(),
             'sales' => $this->sales($start, $end),
             'revenue_maintenance' => $this->revenueMaintenance($start, $end),
-            'support' => $this->support($start, $end),
+            'support' => $this->support($start, $end, $interventionTypeId),
             'team' => $this->team($start, $end),
             'generated_at' => now()->toIso8601String(),
         ];
@@ -254,7 +254,7 @@ class AnalyticsService
         ];
     }
 
-    private function support(?Carbon $start, ?Carbon $end): array
+    private function support(?Carbon $start, ?Carbon $end, ?int $interventionTypeId = null): array
     {
         $tickets = fn () => $this->within(Intervention::query(), 'interventions.created_at', $start, $end);
 
@@ -286,8 +286,31 @@ class AnalyticsService
             'resolution_rate' => $total > 0 ? round($resolved / $total * 100, 1) : null,
             'avg_resolution_hours' => $avgHours,
             'by_type' => $byType,
+            'by_detail' => $this->byDetail($start, $end, $interventionTypeId),
             'demo_conversion' => $this->demoConversion($start, $end),
         ];
+    }
+
+    /**
+     * How many interventions (created in the period, optionally of one type) were tagged with each reusable consultation detail.
+     *
+     * @return list<array{id: int, name: string, intervention_type_id: int|null, count: int}>
+     */
+    private function byDetail(?Carbon $start, ?Carbon $end, ?int $interventionTypeId): array
+    {
+        $query = DB::table('intervention_intervention_detail as pivot')
+            ->join('interventions', 'interventions.id', '=', 'pivot.intervention_id')
+            ->join('intervention_details as d', 'd.id', '=', 'pivot.intervention_detail_id')
+            ->when($start, fn ($q) => $q->where('interventions.created_at', '>=', $start->format('Y-m-d H:i:s')))
+            ->when($end, fn ($q) => $q->where('interventions.created_at', '<=', $end->format('Y-m-d H:i:s')))
+            ->when($interventionTypeId, fn ($q, $id) => $q->where('interventions.intervention_type_id', $id))
+            ->selectRaw('d.id as id, d.name as name, d.intervention_type_id as type_id, COUNT(DISTINCT interventions.id) as aggregate')
+            ->groupBy('d.id', 'd.name', 'd.intervention_type_id')
+            ->orderByDesc('aggregate')->orderBy('d.name');
+
+        return $query->get()->map(fn ($r) => [
+            'id' => (int) $r->id, 'name' => $r->name, 'intervention_type_id' => $r->type_id !== null ? (int) $r->type_id : null, 'count' => (int) $r->aggregate,
+        ])->all();
     }
 
     /** Trials started in the period: converted = the prospect became a customer on/after the trial start. */
