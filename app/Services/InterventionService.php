@@ -66,6 +66,7 @@ class InterventionService
                 'prospect_id' => count($customerIds) === 1 ? $customerIds[0] : null,
                 'product_id' => $data['product_id'] ?? null, 'title' => $data['title'], 'description' => $data['description'],
                 'assigned_employee' => $data['assigned_employee'] ?? $by, 'scheduled_at' => $data['scheduled_at'] ?? null,
+                ...(isset($data['assigned_to_id']) ? ['assigned_to_id' => (int) $data['assigned_to_id']] : []),
                 'is_published' => $published, 'published_at' => $published ? now() : null,
                 'allow_customer_chat' => $chat, 'customer_resolution' => $data['customer_resolution'] ?? null,
             ]);
@@ -85,7 +86,7 @@ class InterventionService
     {
         return DB::transaction(function () use ($intervention, $data) {
             $locked = Intervention::query()->lockForUpdate()->findOrFail($intervention->id);
-            $fields = array_intersect_key($data, array_flip(['intervention_priority_id', 'assigned_employee', 'scheduled_at', 'title', 'customer_resolution']));
+            $fields = array_intersect_key($data, array_flip(['intervention_priority_id', 'assigned_employee', 'assigned_to_id', 'scheduled_at', 'title', 'customer_resolution']));
 
             if ((array_key_exists('is_published', $data) || array_key_exists('allow_customer_chat', $data)) && $locked->source !== 'employee') {
                 throw new BusinessRuleException('Visibility and chat settings only apply to employee interventions.', 'NOT_EMPLOYEE_INTERVENTION', [], 422);

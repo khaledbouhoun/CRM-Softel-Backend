@@ -161,7 +161,7 @@ class WhatsAppAndLanguageTest extends TestCase
         $this->postJson(self::API.'/prospects', ['name' => 'Gamma', 'language' => 'de'])->assertStatus(422)->assertJsonValidationErrors('language');
         $this->putJson(self::API."/prospects/{$id}", ['language' => null])->assertStatus(422);
 
-        $this->postJson(self::API."/prospects/{$id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, ])->assertOk();
+        $this->postJson(self::API."/prospects/{$id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1])->assertOk();
         $this->getJson(self::API."/customers/{$id}")->assertJsonPath('data.prospect.language', 'ar');
     }
 

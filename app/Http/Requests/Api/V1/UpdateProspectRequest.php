@@ -6,6 +6,7 @@ use App\Models\Prospect;
 use App\Rules\OneProductPerPack;
 use App\Rules\ValidateProductConfiguration;
 use Closure;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
@@ -24,6 +25,7 @@ class UpdateProspectRequest extends ApiFormRequest
         return [
             ...StoreProspectRequest::contactRules(),
             'name' => ['sometimes', 'required', 'string', 'max:150'],
+            'assigned_to_id' => ['sometimes', 'nullable', 'integer', Rule::exists('employees', 'id')->where('is_active', true)],
             'sales_stage_id' => ['sometimes', $this->unchanged('sales_stage_id')],
             'loss_reason_id' => ['sometimes', $this->unchanged('loss_reason_id')],
             'loss_note' => ['sometimes', $this->unchanged('loss_note')],

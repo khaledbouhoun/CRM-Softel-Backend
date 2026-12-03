@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\LocalDateTime;
+use App\Models\Concerns\HasOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Appointment extends Model
 {
+    use HasOwnership;
+
+    public const OWNERSHIP_HAS_ASSIGNEE = true;
+
+    public const OWNERSHIP_LEGACY_ASSIGNEE = 'assigned_employee';
+
     use HasFactory;
 
     public const HELD = 'held';

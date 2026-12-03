@@ -2,19 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CurrentEmployee;
 use Illuminate\Http\Request;
 
 abstract class Controller
 {
     /**
-     * Name of the employee making a staff request, from the optional X-Employee-Name header
-     * the desktop app sends. The CRM has no staff login (LAN trust), so this is an audit
-     * label, never an authorisation input.
+     * Name of the signed-in employee making a staff request, written to the
+     * existing free-text audit columns (created_by, decided_by, converted_by...).
+     * It comes from the Sanctum token only: the old X-Employee-Name header is
+     * ignored, so a client cannot write someone else's name.
      */
     protected function actor(Request $request): ?string
     {
-        $name = trim((string) $request->header('X-Employee-Name'));
+        $employee = CurrentEmployee::get();
 
-        return $name === '' ? null : mb_substr($name, 0, 100);
+        return $employee ? mb_substr($employee->name, 0, 100) : null;
     }
 }

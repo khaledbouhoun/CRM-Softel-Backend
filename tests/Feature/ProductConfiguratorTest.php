@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Product;
+use App\Models\ProductModule;
 use App\Models\Prospect;
 use App\Services\ProductConfigurationService;
 use Database\Seeders\GestComConfiguratorSeeder;
@@ -268,7 +269,7 @@ class ProductConfiguratorTest extends TestCase
         $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$this->gestcom->id]])
             ->assertStatus(422)->assertJsonValidationErrors('product_configurations.'.$this->gestcom->id);
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1,
             'product_ids' => [$this->gestcom->id],
             'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'standard', 'variants' => ['B'], 'modules' => [['code' => 'tresorerie']]]]],
         ])->assertOk();
@@ -281,7 +282,7 @@ class ProductConfiguratorTest extends TestCase
     public function test_staff_can_reconfigure_a_converted_customer_at_any_time(): void
     {
         $prospect = Prospect::factory()->inStage($this->demoStage)->create();
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1,
             'product_ids' => [$this->gestcom->id],
             'product_configurations' => [['product_id' => $this->gestcom->id, 'configuration' => ['plan' => 'basic']]],
         ])->assertOk();
@@ -319,7 +320,7 @@ class ProductConfiguratorTest extends TestCase
         // Paye is kept as a standalone product and linked as GestCom's add-on.
         $paye = Product::query()->where('slug', 'paye')->firstOrFail();
         $this->assertTrue((bool) $paye->is_active);
-        $this->assertSame($paye->id, \App\Models\ProductModule::query()->where('code', 'paye')->value('linked_product_id'));
+        $this->assertSame($paye->id, ProductModule::query()->where('code', 'paye')->value('linked_product_id'));
 
         $this->getJson('/api/public/v1/products/gestcom')->assertOk()->assertJsonPath('data.title.en', 'Commercial Solutions');
     }
@@ -359,5 +360,4 @@ class ProductConfiguratorTest extends TestCase
             ->assertJsonPath('data.0.configuration.addons.0.code', 'paye')
             ->assertJsonPath('data.0.configuration.addons.1.variants.0', 'A');
     }
-
 }

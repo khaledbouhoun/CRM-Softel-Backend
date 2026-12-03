@@ -19,6 +19,7 @@ use App\Models\Product;
 use App\Models\Prospect;
 use App\Services\AppointmentService;
 use App\Services\SchedulingService;
+use App\Support\OwnerFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -48,6 +49,7 @@ class AppointmentController extends Controller
         $v = $request->validated();
 
         $paginator = Appointment::query()->with(self::WITH)
+            ->ownedBy(OwnerFilter::resolve($request))
             ->when($v['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($v['prospect_id'] ?? null, fn ($q, $id) => $q->where('prospect_id', $id))
             ->when($v['group'] ?? null, fn ($q, $g) => $q->whereHas('type', fn ($t) => $t->where('group', $g)))

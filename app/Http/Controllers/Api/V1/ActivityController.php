@@ -14,6 +14,7 @@ use App\Models\FollowUpTask;
 use App\Models\Prospect;
 use App\Repositories\ActivityRepository;
 use App\Services\ActivityService;
+use App\Support\OwnerFilter;
 use Illuminate\Http\JsonResponse;
 
 class ActivityController extends Controller
@@ -21,7 +22,7 @@ class ActivityController extends Controller
     public function index(IndexActivityRequest $request, ActivityRepository $repository): JsonResponse
     {
         return ApiResponse::paginated(
-            $repository->paginate($request->validated()),
+            $repository->paginate([...$request->validated(), 'owner_scope' => OwnerFilter::resolve($request)]),
             ActivityResource::class,
             'Activities retrieved successfully.',
         );

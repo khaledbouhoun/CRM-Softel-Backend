@@ -14,6 +14,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\FollowUpTask;
 use App\Repositories\FollowUpRepository;
 use App\Services\FollowUpService;
+use App\Support\OwnerFilter;
 use Illuminate\Http\JsonResponse;
 
 class FollowUpController extends Controller
@@ -23,7 +24,7 @@ class FollowUpController extends Controller
     public function index(IndexFollowUpRequest $request, FollowUpRepository $repository): JsonResponse
     {
         return ApiResponse::paginated(
-            $repository->paginate($request->validated()),
+            $repository->paginate([...$request->validated(), 'owner_scope' => OwnerFilter::resolve($request)]),
             FollowUpTaskResource::class,
             'Follow-ups retrieved successfully.',
         );

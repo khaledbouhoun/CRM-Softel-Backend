@@ -28,7 +28,7 @@ class NewsPostTest extends TestCase
             'badge_text' => 'تنبيه هام', 'badge_color' => 'warning', 'event_time' => 'اليوم من 16:00 إلى 17:00',
             'action_url' => 'https://forms.gle/abc', 'action_button_text' => 'املأ الاستبيان', 'is_pinned' => '1',
             'image' => UploadedFile::fake()->image('cover.png'),
-        ]), ['Accept' => 'application/json', 'X-Employee-Name' => 'Samir'])->assertCreated();
+        ]), ['Accept' => 'application/json', ...$this->staffHeaders('Samir')])->assertCreated();
 
         $response->assertJsonPath('data.slug', 'planned-maintenance')
             ->assertJsonPath('data.badge_text', 'تنبيه هام')

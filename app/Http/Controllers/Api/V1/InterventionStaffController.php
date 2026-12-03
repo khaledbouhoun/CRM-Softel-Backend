@@ -16,6 +16,7 @@ use App\Models\Intervention;
 use App\Models\InterventionStatusTransition;
 use App\Services\AttachmentResponder;
 use App\Services\InterventionService;
+use App\Support\OwnerFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,7 @@ class InterventionStaffController extends Controller
         $v = $request->validated();
 
         $paginator = Intervention::query()->with(self::LIST_WITH)
+            ->ownedBy(OwnerFilter::resolve($request))
             ->when($v['status_id'] ?? null, fn ($q, $id) => $q->where('intervention_status_id', $id))
             ->when($v['priority_id'] ?? null, fn ($q, $id) => $q->where('intervention_priority_id', $id))
             ->when($v['type_id'] ?? null, fn ($q, $id) => $q->where('intervention_type_id', $id))

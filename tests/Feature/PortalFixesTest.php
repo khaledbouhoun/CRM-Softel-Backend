@@ -84,7 +84,7 @@ class PortalFixesTest extends TestCase
         $this->post(self::API."/interventions/{$id}/messages", [
             'visibility' => 'customer', 'body' => 'Patch for your invoice bug', 'is_hotfix' => '1',
             'files' => [UploadedFile::fake()->create('patch-4.2.1.exe', 20, 'application/x-msdownload')],
-        ], ['Accept' => 'application/json', 'X-Employee-Name' => 'Samir'])->assertCreated();
+        ], ['Accept' => 'application/json', ...$this->staffHeaders('Samir')])->assertCreated();
 
         $this->assertTrue(InterventionAttachment::first()->is_hotfix);
 

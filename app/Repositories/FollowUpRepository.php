@@ -29,6 +29,10 @@ class FollowUpRepository
         } else {
             $query->forActiveProspects();
 
+            if (array_key_exists('owner_scope', $filters)) {
+                $query->ownedBy($filters['owner_scope']);
+            }
+
             if (isset($filters['prospect_id'])) {
                 $query->where('prospect_id', $filters['prospect_id']);
             }

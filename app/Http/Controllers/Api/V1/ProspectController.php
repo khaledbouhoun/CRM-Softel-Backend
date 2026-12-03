@@ -11,6 +11,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Prospect;
 use App\Repositories\ProspectRepository;
 use App\Services\ProspectService;
+use App\Support\OwnerFilter;
 use Illuminate\Http\JsonResponse;
 
 class ProspectController extends Controller
@@ -23,7 +24,7 @@ class ProspectController extends Controller
     public function index(IndexProspectRequest $request): JsonResponse
     {
         return ApiResponse::paginated(
-            $this->repository->paginate($request->validated()),
+            $this->repository->paginate([...$request->validated(), 'owner_scope' => OwnerFilter::resolve($request)]),
             ProspectResource::class,
             'Prospects retrieved successfully.',
         );

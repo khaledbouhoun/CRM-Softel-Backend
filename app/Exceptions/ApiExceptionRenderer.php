@@ -3,12 +3,15 @@
 namespace App\Exceptions;
 
 use App\Http\Responses\ApiResponse;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -30,6 +33,19 @@ class ApiExceptionRenderer
             ),
             $e instanceof BusinessRuleException => ApiResponse::error(
                 $e->getMessage(), $e->status, $e->errorCode, $e->errors,
+            ),
+            $e instanceof AuthenticationException => ApiResponse::error(
+                'Please sign in to continue.', 401, 'UNAUTHENTICATED',
+            ),
+            $e instanceof AccessDeniedHttpException => ApiResponse::error(
+                $e->getMessage() !== '' && $e->getMessage() !== 'This action is unauthorized.'
+                    ? $e->getMessage() : 'You do not have permission to do this.',
+                403, 'FORBIDDEN',
+            ),
+            $e instanceof AuthorizationException => ApiResponse::error(
+                $e->getMessage() !== '' && $e->getMessage() !== 'This action is unauthorized.'
+                    ? $e->getMessage() : 'You do not have permission to do this.',
+                403, 'FORBIDDEN',
             ),
             $e instanceof NotFoundHttpException => $this->notFound($e),
             $e instanceof MethodNotAllowedHttpException => ApiResponse::error(

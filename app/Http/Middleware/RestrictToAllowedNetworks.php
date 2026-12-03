@@ -9,8 +9,9 @@ use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Network-level access control (this CRM has no user login): only clients
- * whose IP matches config('crm.allowed_networks') may call the API.
+ * Optional network-level restriction on top of employee sign-in: when
+ * crm.require_allowed_network is on, only clients whose IP matches
+ * config('crm.allowed_networks') may call the staff API.
  */
 class RestrictToAllowedNetworks
 {
@@ -18,7 +19,8 @@ class RestrictToAllowedNetworks
     {
         $allowed = config('crm.allowed_networks', []);
 
-        if (in_array('*', $allowed, true)) {
+        // Optional once employees sign in (CRM_REQUIRE_ALLOWED_NETWORK=false).
+        if (! config('crm.require_allowed_network', true) || in_array('*', $allowed, true)) {
             return $next($request);
         }
 

@@ -16,6 +16,7 @@ class ProspectService
         'profession', 'profession_details',
         'source', 'source_details', 'source_other',
         'previous_software', 'previous_software_details', 'notes',
+        'assigned_to_id', // checked by EnforceRecordOwnership (reassigning needs records.reassign)
     ];
 
     public function __construct(private readonly StageTransitionService $transitions) {}

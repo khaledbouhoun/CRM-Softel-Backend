@@ -76,7 +76,7 @@ class BillingTest extends TestCase
     private function quotedRenewal(array $h, int $amount = 48000, array $request = self::REQ): int
     {
         $id = $this->postJson(self::PORTAL.'/billing/renew', $request, $h)->assertCreated()->json('data.id');
-        $this->postJson(self::API.'/billing/renewal-requests/'.$id.'/quote', ['amount_dzd' => $amount], ['X-Employee-Name' => 'Samir'])->assertOk();
+        $this->postJson(self::API.'/billing/renewal-requests/'.$id.'/quote', ['amount_dzd' => $amount], [...$this->staffHeaders('Samir')])->assertOk();
 
         return $id;
     }
@@ -131,7 +131,7 @@ class BillingTest extends TestCase
         [$prospect, , $h] = $this->customerWith($this->erp);
         $id = $this->postJson(self::PORTAL.'/billing/renew', self::REQ, $h)->json('data.id');
 
-        $this->postJson(self::API.'/billing/renewal-requests/'.$id.'/quote', ['amount_dzd' => 48000], ['X-Employee-Name' => 'Samir'])->assertOk()
+        $this->postJson(self::API.'/billing/renewal-requests/'.$id.'/quote', ['amount_dzd' => 48000], [...$this->staffHeaders('Samir')])->assertOk()
             ->assertJsonPath('data.renewal_requests.0.status', 'quoted')
             ->assertJsonPath('data.renewal_requests.0.reference', 'PF-2026-0001')
             ->assertJsonPath('data.renewal_requests.0.amount_dzd', 48000)
@@ -231,7 +231,7 @@ class BillingTest extends TestCase
         $this->maintenance($prospect, '2025-01-10 00:00:00', '2025-12-31 23:59:59', 'expired');
         $id = $this->quotedRenewal($h, 72000, ['years' => 2]);
 
-        $this->postJson(self::API.'/billing/renewal-requests/'.$id.'/mark-paid', ['paid_at' => '2026-11-16'], ['X-Employee-Name' => 'Samir'])->assertOk()
+        $this->postJson(self::API.'/billing/renewal-requests/'.$id.'/mark-paid', ['paid_at' => '2026-11-16'], [...$this->staffHeaders('Samir')])->assertOk()
             ->assertJsonPath('data.maintenance.status', 'active')
             ->assertJsonPath('data.renewal_requests.0.status', 'paid_cash')
             ->assertJsonPath('data.renewal_requests.0.confirmed_by', 'Samir')
@@ -295,7 +295,7 @@ class BillingTest extends TestCase
             ->assertJsonPath('data.maintenance.status', 'active');
         $this->putJson(self::API.'/billing/customers/'.$prospect->id.'/maintenance', ['starts_at' => '2026-11-01', 'expires_at' => '2026-10-01'])->assertStatus(422);
 
-        $this->postJson(self::API.'/billing/customers/'.$prospect->id.'/invoices', ['type' => 'license', 'amount_dzd' => 180000, 'status' => 'paid_cash', 'paid_at' => '2026-11-10'], ['X-Employee-Name' => 'Samir'])
+        $this->postJson(self::API.'/billing/customers/'.$prospect->id.'/invoices', ['type' => 'license', 'amount_dzd' => 180000, 'status' => 'paid_cash', 'paid_at' => '2026-11-10'], [...$this->staffHeaders('Samir')])
             ->assertCreated()->assertJsonPath('data.reference', 'SOF-2026-0001')->assertJsonPath('data.status', 'paid_cash')->assertJsonPath('data.created_by', 'Samir');
         $this->postJson(self::API.'/billing/customers/'.$prospect->id.'/invoices', ['type' => 'license', 'amount_dzd' => 1000])->assertCreated()->assertJsonPath('data.reference', 'SOF-2026-0002')->assertJsonPath('data.status', 'pending_cash');
         $this->postJson(self::API.'/billing/customers/'.$prospect->id.'/invoices', ['type' => 'gift', 'amount_dzd' => 1])->assertStatus(422);

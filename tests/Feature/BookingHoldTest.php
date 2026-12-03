@@ -157,7 +157,7 @@ class BookingHoldTest extends TestCase
 
         $this->getJson(self::PORTAL.'/appointments', $headers)->assertJsonPath('data.0.meeting_url', null);
 
-        $this->postJson(self::API."/appointments/{$id}/confirm", ['meeting_url' => 'https://meet.example.test/abc', 'assigned_employee' => 'Samir'], ['X-Employee-Name' => 'Samir'])
+        $this->postJson(self::API."/appointments/{$id}/confirm", ['meeting_url' => 'https://meet.example.test/abc', 'assigned_employee' => 'Samir'], [...$this->staffHeaders('Samir')])
             ->assertOk()->assertJsonPath('data.status', 'confirmed')->assertJsonPath('data.assigned_employee', 'Samir');
 
         $this->getJson(self::PORTAL.'/appointments', $headers)->assertJsonPath('data.0.status', 'confirmed')->assertJsonPath('data.0.meeting_url', 'https://meet.example.test/abc');

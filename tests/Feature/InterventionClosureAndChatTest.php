@@ -44,13 +44,13 @@ class InterventionClosureAndChatTest extends TestCase
 
     private function staffMove(string $code, array $extra = [])
     {
-        return $this->postJson(self::API."/interventions/{$this->id}/transition", ['status_id' => $this->st($code)] + $extra, ['X-Employee-Name' => 'Samir']);
+        return $this->postJson(self::API."/interventions/{$this->id}/transition", ['status_id' => $this->st($code)] + $extra, [...$this->staffHeaders('Samir')]);
     }
 
     /** Multipart employee reply (files cannot travel as JSON). */
     private function staffReply(array $data)
     {
-        return $this->post(self::API."/interventions/{$this->id}/messages", $data, ['Accept' => 'application/json', 'X-Employee-Name' => 'Samir']);
+        return $this->post(self::API."/interventions/{$this->id}/messages", $data, ['Accept' => 'application/json', ...$this->staffHeaders('Samir')]);
     }
 
     // ---- 2.4 closure & reply locking
@@ -82,7 +82,7 @@ class InterventionClosureAndChatTest extends TestCase
     {
         $this->staffMove('rejected')->assertOk();
 
-        $reopened = $this->postJson(self::API."/interventions/{$this->id}/reopen", ['note' => 'New information'], ['X-Employee-Name' => 'Samir'])->assertOk();
+        $reopened = $this->postJson(self::API."/interventions/{$this->id}/reopen", ['note' => 'New information'], [...$this->staffHeaders('Samir')])->assertOk();
         $reopened->assertJsonPath('data.status.code', 'new')->assertJsonPath('data.can_reply', true)->assertJsonPath('data.closed_at', null);
 
         $this->postJson(self::PORTAL."/interventions/{$this->id}/messages", ['body' => 'Thanks'], $this->headers)->assertOk();
@@ -117,7 +117,7 @@ class InterventionClosureAndChatTest extends TestCase
     public function test_customers_see_events_without_employee_names_and_replies_with_sender_roles(): void
     {
         $this->staffMove('under_review')->assertOk();
-        $this->postJson(self::API."/interventions/{$this->id}/messages", ['visibility' => 'customer', 'body' => 'Looking into it'], ['X-Employee-Name' => 'Samir'])->assertCreated();
+        $this->postJson(self::API."/interventions/{$this->id}/messages", ['visibility' => 'customer', 'body' => 'Looking into it'], [...$this->staffHeaders('Samir')])->assertCreated();
         $this->postJson(self::PORTAL."/interventions/{$this->id}/messages", ['body' => 'Thank you'], $this->headers)->assertOk();
 
         $response = $this->getJson(self::PORTAL."/interventions/{$this->id}", $this->headers)->assertOk();

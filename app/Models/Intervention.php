@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\LocalDateTime;
+use App\Models\Concerns\HasOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -10,6 +11,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Intervention extends Model
 {
+    use HasOwnership;
+
+    public const OWNERSHIP_HAS_ASSIGNEE = true;
+
+    public const OWNERSHIP_LEGACY_ASSIGNEE = 'assigned_employee';
+
     protected $guarded = [];
 
     protected function casts(): array

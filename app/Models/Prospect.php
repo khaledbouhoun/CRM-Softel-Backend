@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\LocalDateTime;
 use App\Enums\FollowUpStatus;
 use App\Enums\ProductRelation;
+use App\Models\Concerns\HasOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Prospect extends Model
 {
+    use HasOwnership;
+
+    public const OWNERSHIP_HAS_ASSIGNEE = true;
+
     use HasFactory;
     use SoftDeletes;
 
@@ -41,6 +46,7 @@ class Prospect extends Model
         'previous_software',
         'previous_software_details',
         'notes',
+        'assigned_to_id',
     ];
 
     protected function casts(): array

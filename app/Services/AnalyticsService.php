@@ -14,6 +14,7 @@ use App\Models\SalesStage;
 use App\Models\Subscription;
 use App\Models\Trial;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,9 +33,13 @@ class AnalyticsService
     private const TOP_LIMIT = 8;
 
     /** @return array<string, mixed> */
-    public function report(string $range = 'month', ?string $from = null, ?string $to = null, ?int $interventionTypeId = null): array
+    /** Employee filter (OwnerFilter): null = everyone, 0 = unassigned, otherwise one employee. */
+    private ?int $owner = null;
+
+    public function report(string $range = 'month', ?string $from = null, ?string $to = null, ?int $interventionTypeId = null, ?int $owner = null): array
     {
         [$start, $end] = $this->period($range, $from, $to);
+        $this->owner = $owner;
 
         return [
             'range' => $from || $to ? 'custom' : $range,
@@ -43,6 +48,7 @@ class AnalyticsService
             'sales' => $this->sales($start, $end),
             'revenue_maintenance' => $this->revenueMaintenance($start, $end),
             'support' => $this->support($start, $end, $interventionTypeId),
+            // Team figures compare employees with each other: never filtered.
             'team' => $this->team($start, $end),
             'generated_at' => now()->toIso8601String(),
         ];
@@ -83,7 +89,7 @@ class AnalyticsService
 
     private function sales(?Carbon $start, ?Carbon $end): array
     {
-        $cohort = fn () => $this->within(Prospect::query(), 'prospects.created_at', $start, $end);
+        $cohort = fn () => $this->within(Prospect::query()->ownedBy($this->owner), 'prospects.created_at', $start, $end);
 
         return [
             'funnel' => $this->funnel($cohort()),
@@ -153,7 +159,7 @@ class AnalyticsService
         $history = ProspectStageHistory::query()
             ->join('sales_stages', 'sales_stages.id', '=', 'prospect_stage_histories.to_stage_id')
             ->where('sales_stages.stage_type', StageType::Lost->value)
-            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at'));
+            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at')->ownedBy($this->owner));
         $this->within($history, 'prospect_stage_histories.changed_at', $start, $end);
 
         $counts = $history
@@ -191,7 +197,7 @@ class AnalyticsService
     /** Average days between creation and conversion, for prospects converted in the period. */
     private function avgSalesCycle(?Carbon $start, ?Carbon $end): ?float
     {
-        $rows = $this->within(Prospect::query()->whereNotNull('converted_at'), 'converted_at', $start, $end)
+        $rows = $this->within(Prospect::query()->ownedBy($this->owner)->whereNotNull('converted_at'), 'converted_at', $start, $end)
             ->get(['created_at', 'converted_at']);
 
         if ($rows->isEmpty()) {
@@ -208,7 +214,7 @@ class AnalyticsService
         $now = now()->format('Y-m-d H:i:s');
         $maintenance = fn () => Subscription::query()
             ->where('type', Subscription::MAINTENANCE)
-            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at'));
+            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at')->ownedBy($this->owner));
 
         $active = $maintenance()->where('status', 'active')->where('expires_at', '>=', $now)->count();
         $expired = $maintenance()->where('expires_at', '<', $now)->count();
@@ -222,6 +228,7 @@ class AnalyticsService
             ->join('prospects', 'prospects.id', '=', 'prospect_products.prospect_id')
             ->whereNull('prospects.deleted_at')
             ->whereNotNull('prospect_products.purchased_at');
+        $this->ownedRows($purchases, 'prospects');
         if ($start) {
             $purchases->where('prospect_products.purchased_at', '>=', $start->format('Y-m-d H:i:s'));
         }
@@ -244,7 +251,7 @@ class AnalyticsService
         $withPlan = $active + $expired;
 
         return [
-            'total_customers' => Prospect::query()->whereNotNull('converted_at')->count(),
+            'total_customers' => Prospect::query()->ownedBy($this->owner)->whereNotNull('converted_at')->count(),
             'active_maintenance_count' => $active,
             'expired_maintenance_count' => $expired,
             'retention_rate' => $withPlan > 0 ? round($active / $withPlan * 100, 1) : null,
@@ -256,7 +263,7 @@ class AnalyticsService
 
     private function support(?Carbon $start, ?Carbon $end, ?int $interventionTypeId = null): array
     {
-        $tickets = fn () => $this->within(Intervention::query(), 'interventions.created_at', $start, $end);
+        $tickets = fn () => $this->within(Intervention::query()->ownedBy($this->owner), 'interventions.created_at', $start, $end);
 
         $total = $tickets()->count();
         $resolvedRows = $tickets()
@@ -304,6 +311,7 @@ class AnalyticsService
             ->when($start, fn ($q) => $q->where('interventions.created_at', '>=', $start->format('Y-m-d H:i:s')))
             ->when($end, fn ($q) => $q->where('interventions.created_at', '<=', $end->format('Y-m-d H:i:s')))
             ->when($interventionTypeId, fn ($q, $id) => $q->where('interventions.intervention_type_id', $id))
+            ->tap(fn ($q) => $this->ownedRows($q, 'interventions'))
             ->selectRaw('d.id as id, d.name as name, d.intervention_type_id as type_id, COUNT(DISTINCT interventions.id) as aggregate')
             ->groupBy('d.id', 'd.name', 'd.intervention_type_id')
             ->orderByDesc('aggregate')->orderBy('d.name');
@@ -317,7 +325,7 @@ class AnalyticsService
     private function demoConversion(?Carbon $start, ?Carbon $end): array
     {
         $trials = $this->within(Trial::query(), 'trials.starts_at', $start, $end)
-            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at'))
+            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at')->ownedBy($this->owner))
             ->with('prospect:id,converted_at')
             ->get(['id', 'prospect_id', 'starts_at']);
 
@@ -386,5 +394,21 @@ class AnalyticsService
             ->values()->all();
 
         return ['leaderboard' => $leaderboard];
+    }
+
+    /** ownedBy() for raw query-builder joins (prospects / interventions both have an assignee). */
+    private function ownedRows(QueryBuilder $query, string $table): void
+    {
+        if ($this->owner === null) {
+            return;
+        }
+
+        if ($this->owner === 0) {
+            $query->whereNull($table.'.created_by_id')->whereNull($table.'.assigned_to_id');
+
+            return;
+        }
+
+        $query->where(fn ($q) => $q->where($table.'.created_by_id', $this->owner)->orWhere($table.'.assigned_to_id', $this->owner));
     }
 }

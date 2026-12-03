@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1;
 use App\Models\ProspectFormOption;
 use App\Rules\OneProductPerPack;
 use App\Rules\ValidateProductConfiguration;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
@@ -19,6 +20,7 @@ class StoreProspectRequest extends ApiFormRequest
         return [
             ...self::contactRules(),
             'name' => ['required', 'string', 'max:150'],
+            'assigned_to_id' => ['sometimes', 'nullable', 'integer', Rule::exists('employees', 'id')->where('is_active', true)],
             'sales_stage_id' => ['sometimes', 'nullable', 'integer', 'exists:sales_stages,id'],
             'loss_reason_id' => ['sometimes', 'nullable', 'integer', 'exists:loss_reasons,id'],
             'loss_note' => ['sometimes', 'nullable', 'string', 'max:2000'],

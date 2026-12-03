@@ -35,4 +35,15 @@ return [
         ],
     ],
 
+    /*
+    | Google Sign-In for employees (desktop app, OAuth "Desktop app" client in the
+    | same Google Cloud project as the website). The secret stays on this server:
+    | the app sends the authorization code + PKCE verifier and Laravel exchanges
+    | and verifies it. Empty client id = Google sign-in disabled.
+    */
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+    ],
+
 ];

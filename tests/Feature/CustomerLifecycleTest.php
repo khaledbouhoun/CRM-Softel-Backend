@@ -48,7 +48,7 @@ class CustomerLifecycleTest extends TestCase
         [$account, $headers] = $this->signedIn($prospect);
         $this->assertFalse($this->getJson(self::PORTAL.'/me', $headers)->json('data.is_customer'));
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$this->product->id], 'note' => 'Signed contract'], ['X-Employee-Name' => 'Samir'])
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, 'product_ids' => [$this->product->id], 'note' => 'Signed contract'], [...$this->staffHeaders('Samir')])
             ->assertOk()->assertJsonPath('data.id', $prospect->id)->assertJsonPath('data.is_customer', true)
             ->assertJsonPath('data.converted_by', 'Samir')->assertJsonPath('data.sales_stage.id', $this->wonStage->id);
 
@@ -64,14 +64,14 @@ class CustomerLifecycleTest extends TestCase
         $this->getJson(self::PORTAL.'/me', $headers)->assertOk()->assertJsonPath('data.is_customer', true)->assertJsonPath('data.id', $account->id);
         $this->getJson(self::PORTAL.'/products', $headers)->assertJsonCount(1, 'data');
         $this->getJson(self::API."/customers/{$prospect->id}")->assertOk()->assertJsonPath('data.portal_accounts.0.email', $account->email);
-        $this->getJson(self::API.'/customers')->assertJsonPath('meta.total', 1);
+        $this->getJson(self::API.'/customers?owner=all')->assertJsonPath('meta.total', 1);
     }
 
     public function test_second_conversion_is_refused_and_unconverted_prospects_are_not_customers(): void
     {
         $prospect = $this->prospect();
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, ])->assertOk();
-        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1, ])->assertStatus(409)->assertJsonPath('error_code', 'ALREADY_CUSTOMER');
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1])->assertOk();
+        $this->postJson(self::API."/prospects/{$prospect->id}/convert", ['workstations_count' => 1, 'dossiers_count' => 1])->assertStatus(409)->assertJsonPath('error_code', 'ALREADY_CUSTOMER');
 
         $other = $this->prospect();
         $this->getJson(self::API.'/customers')->assertJsonPath('meta.total', 1);

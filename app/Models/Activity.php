@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\LocalDateTime;
 use App\Enums\ActivityType;
+use App\Models\Concerns\HasOwnership;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Activity extends Model
 {
+    use HasOwnership;
+
+    public const OWNERSHIP_HAS_ASSIGNEE = false;
+
     use HasFactory;
 
     protected $fillable = [

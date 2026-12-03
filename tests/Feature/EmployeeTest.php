@@ -28,13 +28,16 @@ class EmployeeTest extends TestCase
 
     public function test_today_stats_count_only_that_employees_work_done_today(): void
     {
+        // Presence is reported under the signed-in employee's name.
+        $this->staffHeaders('sara');
         $this->heartbeat();
+        $this->staffHeaders('ali');
         $this->heartbeat('ali@PC-2', 'ali');
         $prospect = Prospect::factory()->create();
 
-        $this->postJson(self::API."/prospects/{$prospect->id}/activities", ['type' => 'call', 'description' => 'Called the client'], ['X-Employee-Name' => 'sara'])->assertCreated();
-        $this->postJson(self::API."/prospects/{$prospect->id}/activities", ['type' => 'call', 'description' => 'Called again'], ['X-Employee-Name' => 'sara'])->assertCreated();
-        $this->postJson(self::API."/prospects/{$prospect->id}/activities", ['type' => 'call', 'description' => 'Ali call'], ['X-Employee-Name' => 'ali'])->assertCreated();
+        $this->postJson(self::API."/prospects/{$prospect->id}/activities", ['type' => 'call', 'description' => 'Called the client'], [...$this->staffHeaders('sara')])->assertCreated();
+        $this->postJson(self::API."/prospects/{$prospect->id}/activities", ['type' => 'call', 'description' => 'Called again'], [...$this->staffHeaders('sara')])->assertCreated();
+        $this->postJson(self::API."/prospects/{$prospect->id}/activities", ['type' => 'call', 'description' => 'Ali call'], [...$this->staffHeaders('ali')])->assertCreated();
         Activity::factory()->create(['created_by' => 'sara', 'created_at' => now()->subDays(2)]);
 
         $data = $this->getJson(self::API.'/system/employees')->assertOk()->json('data');

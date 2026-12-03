@@ -22,6 +22,11 @@ class ProspectRepository
     {
         $query = $this->withListData(Prospect::query());
 
+        // Employee filter (OwnerFilter): only on the top-level list, never inside one prospect.
+        if (array_key_exists('owner_scope', $filters)) {
+            $query->ownedBy($filters['owner_scope']);
+        }
+
         if (filled($filters['search'] ?? null)) {
             $this->applySearch($query, trim($filters['search']));
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\ProductRelation;
+use App\Exceptions\BusinessRuleException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\AddCustomerQuotaRequest;
 use App\Http\Requests\Api\V1\ConvertCustomerRequest;
@@ -20,13 +21,13 @@ use App\Models\Intervention;
 use App\Models\Prospect;
 use App\Models\Subscription;
 use App\Models\Trial;
-use App\Exceptions\BusinessRuleException;
 use App\Services\CustomerEventRecorder;
 use App\Services\CustomerTimelineService;
 use App\Services\ProspectConversionService;
+use App\Support\OwnerFilter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Http\JsonResponse;
 
 /** Customers = converted prospects (same rows, same ids). */
 class CustomerController extends Controller
@@ -49,6 +50,7 @@ class CustomerController extends Controller
 
         $paginator = Prospect::query()->with([...Prospect::defaultRelations(), 'subscriptions'])->withCount('portalAccounts')
             ->whereNotNull('converted_at')
+            ->ownedBy(OwnerFilter::resolve($request))
             ->when($request->filled('product_id'), fn ($q) => $q->forProduct(
                 (int) $request->query('product_id'),
                 in_array($request->query('product_relation'), ProductRelation::values(), true) ? $request->query('product_relation') : 'owned',

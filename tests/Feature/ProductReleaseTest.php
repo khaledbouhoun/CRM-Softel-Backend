@@ -31,7 +31,7 @@ class ProductReleaseTest extends TestCase
     {
         return $this->post(self::API.'/product-releases', $over + [
             'product_id' => $this->erp->id, 'version_number' => '4.2.1', 'changelog' => 'Rounding fixed', 'release_date' => '2026-11-10', 'audience' => 'all',
-        ], ['Accept' => 'application/json', 'X-Employee-Name' => 'Samir']);
+        ], ['Accept' => 'application/json', ...$this->staffHeaders('Samir')]);
     }
 
     private function ids(array $headers): array

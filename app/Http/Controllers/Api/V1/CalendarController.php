@@ -9,6 +9,7 @@ use App\Models\Appointment;
 use App\Models\FollowUpTask;
 use App\Models\Intervention;
 use App\Services\SchedulingService;
+use App\Support\OwnerFilter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 
@@ -25,10 +26,11 @@ class CalendarController extends Controller
         $from = Carbon::parse($v['from'], $tz)->startOfDay();
         $to = Carbon::parse($v['to'], $tz)->endOfDay();
         $kinds = $v['kinds'] ?? ['appointment', 'follow_up', 'intervention'];
+        $owner = OwnerFilter::resolve($request);
         $items = collect();
 
         if (in_array('appointment', $kinds, true)) {
-            $appointments = Appointment::query()->with(['type', 'prospect', 'product'])->overlapping($from, $to)
+            $appointments = Appointment::query()->with(['type', 'prospect', 'product'])->ownedBy($owner)->overlapping($from, $to)
                 ->whereNotIn('status', [Appointment::EXPIRED, Appointment::REJECTED])
                 ->when($v['employee'] ?? null, fn ($q, $e) => $q->where('assigned_employee', $e))
                 ->when($v['prospect_id'] ?? null, fn ($q, $id) => $q->where('prospect_id', $id))
@@ -56,7 +58,7 @@ class CalendarController extends Controller
         }
 
         if (in_array('follow_up', $kinds, true) && array_intersect_key($v, array_flip(['employee', 'product_id', 'type'])) === []) {
-            FollowUpTask::query()->with('prospect')->pending()->forActiveProspects()
+            FollowUpTask::query()->with('prospect')->ownedBy($owner)->pending()->forActiveProspects()
                 ->whereBetween('scheduled_at', [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s')])
                 ->when($v['prospect_id'] ?? null, fn ($q, $id) => $q->where('prospect_id', $id))
                 ->orderBy('scheduled_at')->get()->each(function ($f) use ($items) {
@@ -71,7 +73,7 @@ class CalendarController extends Controller
         }
 
         if (in_array('intervention', $kinds, true) && ! isset($v['type'])) {
-            Intervention::query()->with(['type', 'status', 'prospect', 'product'])->whereNotNull('scheduled_at')
+            Intervention::query()->with(['type', 'status', 'prospect', 'product'])->ownedBy($owner)->whereNotNull('scheduled_at')
                 ->whereBetween('scheduled_at', [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s')])
                 ->whereHas('status', fn ($q) => $q->where('is_closed', false))
                 ->when($v['employee'] ?? null, fn ($q, $e) => $q->where('assigned_employee', $e))

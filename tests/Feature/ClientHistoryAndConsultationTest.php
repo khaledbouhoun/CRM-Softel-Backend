@@ -31,7 +31,7 @@ class ClientHistoryAndConsultationTest extends TestCase
         $prospect = Prospect::factory()->inStage($this->demoStage)->create();
         $this->postJson(self::API."/prospects/{$prospect->id}/convert", [
             'product_ids' => [$this->product->id], 'workstations_count' => $workstations, 'dossiers_count' => $dossiers,
-        ], ['X-Employee-Name' => 'Samir'])->assertOk()
+        ], [...$this->staffHeaders('Samir')])->assertOk()
             ->assertJsonPath('data.workstations_count', $workstations)
             ->assertJsonPath('data.dossiers_count', $dossiers);
 
@@ -68,7 +68,7 @@ class ClientHistoryAndConsultationTest extends TestCase
     {
         $customer = $this->convert(1, 2);
 
-        $this->postJson(self::API."/customers/{$customer->id}/quotas", ['kind' => 'dossier', 'quantity' => 2, 'note' => 'New branch'], ['X-Employee-Name' => 'Amina'])
+        $this->postJson(self::API."/customers/{$customer->id}/quotas", ['kind' => 'dossier', 'quantity' => 2, 'note' => 'New branch'], [...$this->staffHeaders('Amina')])
             ->assertOk()
             ->assertJsonPath('data.dossiers_count', 4)
             ->assertJsonPath('data.workstations_count', 1)

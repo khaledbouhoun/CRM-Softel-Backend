@@ -32,6 +32,10 @@ class ActivityRepository
                 ->whereNull('activities.prospect_id')
                 ->orWhereHas('prospect', fn (Builder $p) => $p->whereNull('prospects.deleted_at')));
 
+            if (array_key_exists('owner_scope', $filters)) {
+                $query->ownedBy($filters['owner_scope']);
+            }
+
             if (isset($filters['prospect_id'])) {
                 $query->where('prospect_id', $filters['prospect_id']);
             }

@@ -23,6 +23,23 @@ return [
         explode(',', (string) env('CRM_ALLOWED_NETWORKS', '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16'))
     ))),
 
+    /*
+    | Whether the staff API also requires one of the networks above. Every staff
+    | route already requires a signed-in employee (Sanctum token); keep this on
+    | until employee logins are tested, then set CRM_REQUIRE_ALLOWED_NETWORK=false
+    | to let staff work from home or mobile data.
+    */
+    'require_allowed_network' => filter_var(env('CRM_REQUIRE_ALLOWED_NETWORK', true), FILTER_VALIDATE_BOOL),
+
+    /* Employee authentication (desktop app tokens, password resets). */
+    'auth' => [
+        'token_ttl_days' => (int) env('CRM_TOKEN_TTL_DAYS', 30),
+        'reset_ttl_minutes' => (int) env('CRM_RESET_TTL_MINUTES', 15),
+        'reset_max_attempts' => 5,
+        'login_attempts_per_minute' => (int) env('CRM_LOGIN_ATTEMPTS', 5),
+        'password_min_length' => 10,
+    ],
+
     /* Requests per minute per client IP. */
     'rate_limit_per_minute' => (int) env('CRM_RATE_LIMIT_PER_MINUTE', 600),
 

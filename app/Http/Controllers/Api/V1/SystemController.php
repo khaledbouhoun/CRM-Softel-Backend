@@ -107,7 +107,7 @@ class SystemController extends Controller
     {
         $validated = $request->validate([
             'employee_id' => ['required', 'string', 'max:50'],
-            'username' => ['required', 'string', 'max:100'],
+            'username' => ['nullable', 'string', 'max:100'],
             'device_name' => ['nullable', 'string', 'max:100'],
             'last_request_path' => ['nullable', 'string', 'max:255'],
         ]);
@@ -116,7 +116,8 @@ class SystemController extends Controller
         $session = EmployeeSession::updateOrCreate(
             ['employee_id' => $validated['employee_id']],
             [
-                'username' => $validated['username'],
+                // The signed-in employee, not the name the workstation reports.
+                'username' => $this->actor($request) ?? ($validated['username'] ?? 'unknown'),
                 'device_name' => $validated['device_name'] ?? ('PC-'.substr(md5($ip), 0, 6)),
                 'ip_address' => $ip,
                 'last_request_path' => $validated['last_request_path'] ?? '/api/v1/system/heartbeat',

@@ -20,20 +20,28 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Every figure is computed from the database on each call (no caching).
  * Soft-deleted prospects and their follow-ups/activities are excluded.
+ *
+ * $owner is the employee filter (see OwnerFilter): null = everyone,
+ * 0 = unassigned records, otherwise one employee's records. Website
+ * requests and trials are shared queues and are never filtered.
  */
 class DashboardService
 {
-    public function summary(int $recentLimit, int $upcomingDays): array
+    private ?int $owner = null;
+
+    public function summary(int $recentLimit, int $upcomingDays, ?int $owner = null): array
     {
+        $this->owner = $owner;
+
         // One grouped query: counts per stage (non-deleted prospects only).
-        $stages = SalesStage::query()->ordered()->withCount('prospects')->get();
+        $stages = SalesStage::query()->ordered()->withCount(['prospects' => fn (Builder $q) => $q->ownedBy($owner)])->get();
 
         $byType = array_fill_keys(StageType::values(), 0);
         foreach ($stages as $stage) {
             $byType[$stage->stage_type->value] += $stage->prospects_count;
         }
 
-        $followUps = FollowUpTask::query()->forActiveProspects();
+        $followUps = FollowUpTask::query()->ownedBy($owner)->forActiveProspects();
 
         return [
             'prospects' => [
@@ -67,6 +75,7 @@ class DashboardService
             ],
             'recent_activities' => Activity::query()
                 ->with(['prospect.salesStage', 'followUp'])
+                ->ownedBy($owner)
                 ->where(fn (Builder $q) => $q
                     ->whereNull('activities.prospect_id')
                     ->orWhereHas('prospect', fn (Builder $p) => $p->whereNull('prospects.deleted_at')))
@@ -76,6 +85,12 @@ class DashboardService
                 ->get()
                 ->map(fn (Activity $a) => (new ActivityResource($a))->resolve())
                 ->all(),
+            // Records nobody owns yet (e.g. created from the website): shown whatever the filter.
+            'unassigned' => [
+                'prospects' => Prospect::query()->ownedBy(0)->whereNull('converted_at')->count(),
+                'open_interventions' => Intervention::query()->ownedBy(0)
+                    ->whereHas('status', fn (Builder $q) => $q->where('is_closed', false))->count(),
+            ],
             'generated_at' => now()->toIso8601String(),
         ];
     }
@@ -86,10 +101,10 @@ class DashboardService
         $now = now()->format('Y-m-d H:i:s');
         $maintenance = fn () => Subscription::query()
             ->where('type', Subscription::MAINTENANCE)
-            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at'));
+            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at')->ownedBy($this->owner));
 
         return [
-            'total' => Prospect::query()->whereNotNull('converted_at')->count(),
+            'total' => Prospect::query()->ownedBy($this->owner)->whereNotNull('converted_at')->count(),
             'active_maintenance' => $maintenance()->where('status', 'active')->where('expires_at', '>=', $now)->count(),
             'expiring_soon' => $maintenance()->where('status', 'active')
                 ->whereBetween('expires_at', [$now, now()->addDays(Subscription::EXPIRING_SOON_DAYS)->format('Y-m-d H:i:s')])->count(),
@@ -100,7 +115,7 @@ class DashboardService
     /** Open (not closed) interventions; "urgent" = the P1 - Critical priority. */
     private function support(): array
     {
-        $open = fn () => Intervention::query()
+        $open = fn () => Intervention::query()->ownedBy($this->owner)
             ->whereHas('status', fn (Builder $q) => $q->where('is_closed', false));
 
         return [
@@ -113,7 +128,7 @@ class DashboardService
     private function operations(): array
     {
         return [
-            'appointments_today' => Appointment::query()->live()
+            'appointments_today' => Appointment::query()->ownedBy($this->owner)->live()
                 ->whereBetween('starts_at', [now()->startOfDay()->format('Y-m-d H:i:s'), now()->endOfDay()->format('Y-m-d H:i:s')])
                 ->count(),
             'active_trials' => Trial::query()->activeNow()->count(),
@@ -123,7 +138,7 @@ class DashboardService
     /** Current lost prospects grouped by their loss reason (inactive reasons included). */
     private function lostByReason(): array
     {
-        $counts = Prospect::query()
+        $counts = Prospect::query()->ownedBy($this->owner)
             ->whereNotNull('loss_reason_id')
             ->whereHas('salesStage', fn (Builder $q) => $q->where('stage_type', StageType::Lost->value))
             ->selectRaw('loss_reason_id, COUNT(*) as aggregate')
@@ -146,7 +161,7 @@ class DashboardService
             ->join('sales_stages', 'sales_stages.id', '=', 'prospect_stage_histories.to_stage_id')
             ->whereIn('sales_stages.stage_type', [StageType::Won->value, StageType::Lost->value])
             ->where('prospect_stage_histories.changed_at', '>=', now()->startOfMonth())
-            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at'))
+            ->whereHas('prospect', fn (Builder $q) => $q->whereNull('prospects.deleted_at')->ownedBy($this->owner))
             ->selectRaw('sales_stages.stage_type, COUNT(DISTINCT prospect_stage_histories.prospect_id) as aggregate')
             ->groupBy('sales_stages.stage_type')
             ->pluck('aggregate', 'stage_type');
@@ -155,7 +170,7 @@ class DashboardService
             'month' => now()->format('Y-m'),
             'won' => (int) ($counts[StageType::Won->value] ?? 0),
             'lost' => (int) ($counts[StageType::Lost->value] ?? 0),
-            'new_prospects' => Prospect::query()->where('created_at', '>=', now()->startOfMonth())->count(),
+            'new_prospects' => Prospect::query()->ownedBy($this->owner)->where('created_at', '>=', now()->startOfMonth())->count(),
         ];
     }
 }

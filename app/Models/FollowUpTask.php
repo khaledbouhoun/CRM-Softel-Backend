@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\LocalDateTime;
 use App\Enums\FollowUpActivityType;
 use App\Enums\FollowUpStatus;
+use App\Models\Concerns\HasOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class FollowUpTask extends Model
 {
+    use HasOwnership;
+
+    public const OWNERSHIP_HAS_ASSIGNEE = true;
+
     use HasFactory;
 
     protected $fillable = [
